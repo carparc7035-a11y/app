@@ -6,7 +6,9 @@ const ACC_PRE='Облік · ',LEG='Облік',LEGN='Облік (архів)';
 const ACC_HEAD=['Авто','Дата','Виїзд (місто)','Приїзд (місто)','Виїзд (траса)','Приїзд (траса)','Виїзд (бездоріжжя)','Приїзд (бездоріжжя)','Заправка, л'];
 const asn_=car=>(ACC_PRE+String(car).replace(/[:\\\/?*\[\]]/g,'-')).slice(0,100);
 const ash_=car=>SpreadsheetApp.getActive().getSheetByName(asn_(car));
-const LET=['n','c','s','e','dr','st','rt','dn','dd','bs','mk','pl','gr','cg'];
+const LET=['n','c','s','e','dr','st','rt','dn','dd','bs','mk','pl','gr','cg','ts','te','dy'];
+const LET_H=['Номер листа','Авто','Вибуття по наряду','Прибуття по наряду','Водій','Старший машини','Маршрут','Номер документа','Дата документа','Підстава','Марка','Номерний знак','Група експлуатації','Вантаж','Час вибуття по наряду','Час прибуття по наряду','Дні поїздок'];
+function lsh_(){const s=sh_('l');if(s.getMaxColumns()<17)s.insertColumnsAfter(s.getMaxColumns(),17-s.getMaxColumns());if(String(s.getRange(1,15).getValue()).trim()===''){s.getRange(1,1,1,17).setValues([LET_H]).setFontWeight('bold')}return s}
 const sh_=k=>SpreadsheetApp.getActive().getSheetByName(TAB[k]);
 const ds_=v=>v instanceof Date?Utilities.formatDate(v,TZ,'dd.MM.yyyy'):String(v==null?'':v).trim();
 const ts_=v=>v instanceof Date?Utilities.formatDate(v,TZ,'HH:mm'):String(v==null?'':v).trim();
@@ -71,7 +73,7 @@ function days_(){dsh_();return rows_('d',16).map(r=>{const m=[0,1,2].map(i=>({rt
 function chkDayM_(m){const tm=v=>{const p=/^(\d{1,2}):(\d\d)/.exec(v||'');return p?+p[1]*60+ +p[2]:null},iv=[];
   m.forEach(x=>{const a=tm(x.t1),z=tm(x.t2);if(a!=null&&z!=null){if(z<=a)throw new Error('Повернення має бути пізніше за вибуття');iv.push([a,z])}});
   iv.sort((x,y)=>x[0]-y[0]);for(let k=1;k<iv.length;k++)if(iv[k][0]<=iv[k-1][1])throw new Error('Час різних видів їзди перетинається')}
-function lets_(){return rows_('l',14).map(r=>{const o={};LET.forEach((k,i)=>o[k]=(k==='s'||k==='e'||k==='dd')?ds_(r[i]):String(r[i]==null?'':r[i]));return o}).filter(x=>x.n)}
+function lets_(){lsh_();return rows_('l',17).map(r=>{const o={};LET.forEach((k,i)=>o[k]=(k==='s'||k==='e'||k==='dd')?ds_(r[i]):String(r[i]==null?'':r[i]));return o}).filter(x=>x.n)}
 function cfg_(){const o={};rows_('s',2).forEach(r=>{if(r[0])o[String(r[0]).trim()]=String(r[1])});return o}
 
 // ---------- генератор: аркуш «Генератор» (Дата | Заправка, л | Години роботи | Витрачено, л); F1:G2 — старт і л/год ----------
@@ -136,16 +138,18 @@ function write_(b,u){
     const mv=m?[].concat(...m.map(x=>[x.rt,x.t1,x.t2])):['','','','','','','','',''];
     S.getRange(r,1,1,16).setNumberFormat('@');S.getRange(r,1,1,16).setValues([[b.car,b.d,b.rt||'',b.t1||'',b.t2||'',b.cg||'',blank_(b.tn)].concat(mv)])}
   else if(t==='letter'){
-    const S=sh_('l'),v=rows_('l',2);let r=0;if(b.orig)v.forEach((x,i)=>{if(String(x[0])===String(b.orig.n)&&String(x[1])===b.orig.c)r=i+2});if(!r)r=S.getLastRow()+1;
-    if(/^\d\d\.\d\d\.\d{4}$/.test(String(b.l.s||'')))b.l.e=add_(b.l.s,10);
-    S.getRange(r,1,1,14).setNumberFormat('@');S.getRange(r,1,1,14).setValues([LET.map(k=>String(b.l[k]==null?'':b.l[k]))])}
+    const S=lsh_(),v=rows_('l',2);let r=0;if(b.orig)v.forEach((x,i)=>{if(String(x[0])===String(b.orig.n)&&String(x[1])===b.orig.c)r=i+2});if(!r)r=S.getLastRow()+1;
+    const L=b.l,D=/^\d\d\.\d\d\.\d{4}$/;if(!D.test(String(L.s||''))||!D.test(String(L.e||'')))throw new Error('Вкажіть дати вибуття і прибуття по наряду (дд.мм.рррр)');
+    if(key_(L.e)<key_(L.s))throw new Error('Прибуття по наряду раніше за вибуття');if(key_(L.e)>key_(add_(L.s,15)))throw new Error('Лист не може діяти довше 15 днів');
+    const dy=String(L.dy||'').split(',').map(x=>x.trim()).filter(x=>D.test(x)&&key_(x)>=key_(L.s)&&key_(x)<=key_(L.e));if(dy.length>10)throw new Error('У бланку максимум 10 днів поїздок');L.dy=dy.join(',');
+    S.getRange(r,1,1,17).setNumberFormat('@');S.getRange(r,1,1,17).setValues([LET.map(k=>String(L[k]==null?'':L[k]))])}
   else if(t==='letterdel'){const S=sh_('l'),v=rows_('l',2);for(let i=v.length-1;i>=0;i--)if(String(v[i][0])===String(b.orig.n)&&String(v[i][1])===b.orig.c)S.deleteRow(i+2)}
   else if(t==='caradd'){
     if(cars_().some(x=>x.c===b.car))throw new Error('Таке авто вже є');
     const ks=acc_().map(x=>key_(x.d)).sort((a,c)=>a-c),fr=ks.length?(''+ks[0]).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.$1'):Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),S=sh_('c'),r=S.getLastRow()+1;
     S.getRange(r,1,1,12).setNumberFormat('@');S.getRange(r,1,1,12).setValues([[b.car,b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2],b.start||0,fr]]);if(b.img&&String(b.img).length<=48000)S.getRange(r,13).setNumberFormat('@').setValue(String(b.img));carSheet_(b.car)}
   else if(t==='carset'){const c=carRow_(b.car);sh_('c').getRange(c._r,2,1,9).setValues([[b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2]]])}
-  else if(t==='cardel'){const c=carRow_(b.car);sh_('c').deleteRow(c._r);delCarSheet_(b.car);dropAcc_(b.car);dsh_();dropCar_('d',16,b.car);dropCar_('l',14,b.car)}
+  else if(t==='cardel'){const c=carRow_(b.car);sh_('c').deleteRow(c._r);delCarSheet_(b.car);dropAcc_(b.car);dsh_();dropCar_('d',16,b.car);lsh_();dropCar_('l',17,b.car)}
   else if(t==='cfg'){const S=sh_('s'),n=S.getLastRow()-1;if(n>0)S.getRange(2,1,n,2).clearContent();const e=Object.keys(b.cfg||{}).map(k=>[k,String(b.cfg[k])]);if(e.length)S.getRange(2,1,e.length,2).setValues(e)}
   else if(t==='logo'){const c=carRow_(b.car),img=String(b.img||'');if(img.length>48000)throw new Error('Логотип завеликий');sh_('c').getRange(c._r,13).setNumberFormat('@').setValue(img)}
   else if(t==='gen'){const S=gsh_(),n=S.getLastRow()-1;let r=0;if(n>0)S.getRange(2,1,n,1).getValues().forEach((x,i)=>{if(ds_(x[0])===b.d)r=i+2});
@@ -197,7 +201,7 @@ function lmBuild(S,L,F,H){
   if(/^[А-ЯІЇЄҐA-Z]\.[^\s.]+/.test(l))nm=l;else if(t.length&&I.test(l)&&!/\.$/.test(t[t.length-1])){const q=t.pop();nm=l.replace('.','')+'. '+q}else if(t.length&&/^[А-ЯІЇЄҐA-Z]\.$/.test(t[t.length-1])){nm=t.pop()+' '+l}else nm=l;return[t.join(' '),nm]};
  const comp=(s,n)=>{const r=sp(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v});
  // дні з поїздками у вікні листа (максимум 10)
- const U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
+ const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
  U.length=Math.min(U.length,10);
  // титул, корінець
  P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,S1(1,comp(F.instr,8))]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
@@ -205,7 +209,9 @@ function lmBuild(S,L,F,H){
  // рядки днів
  const T=sp(F.tech),K=sp(F.ktp);
  U.forEach((u,i)=>{const o=u.r.o.filter(v=>v!=null),r=14+i;P(M1,'G'+r,T[0]+'_________'+T[1]+'  '+u.d+'р',{al:'right'});P(M1,'J'+r,K[0]+' _________'+K[1]+' '+u.d+'р',{al:'right'});P(M1,'N'+r,Math.min(...o));P(M1,'P'+r,Math.max(...o))});
- if(U.length){const f=U[0],l=U[U.length-1];P(M1,'N12',tm('8:00',sh(L.dd||L.s)),{pt:7});P(M1,'P12',tm('8:00',sh(L.e)),{pt:7});if(f.y.t1)P(M1,'O12',tm(f.y.t1,sh(f.d)),{pt:8});if(l.y.t2)P(M1,'Q12',tm(l.y.t2,sh(l.d)),{pt:8})}
+ for(let i=U.length;i<10;i++){const e='“      “       '+L.e.slice(6)+'р ';P(M1,'G'+(14+i),e,{al:'right'});P(M1,'J'+(14+i),e,{al:'right'})}
+ const z=t=>String(t||'').replace(/^0(\d:)/,'$1')||'     ';P(M1,'N12',tm(z(L.ts||'8:00'),sh(L.s)),{pt:7});P(M1,'P12',tm(z(L.te||'8:00'),sh(L.e)),{pt:7});
+ if(U.length){const f=U[0],l=U[U.length-1];P(M1,'O12',tm(z(f.y.t1),sh(f.d)),{pt:8});P(M1,'Q12',tm(z(l.y.t2),sh(l.d)),{pt:8})}
  P(M1,'G26',L.dn);P(M1,'H26',L.dd?sh(L.dd):'');P(M1,'I26',L.bs);P(M1,'J26',L.mk);P(M1,'L26',L.pl);P(M1,'O26',L.gr);P(M1,'P26',L.cg);
  const tn=U.reduce((s,u)=>s+(u.y.tn||0),0);if(tn)P(M1,'Q26',tn);
  // зворотний бік: рядок на кожну поїздку
@@ -317,7 +323,7 @@ function setup_(b){
     u.getRange(2,1,1,4).setValues([[L,P,'admin','']]);
     mkSheet_(ss,TAB.c,['Авто','Номерний знак','Бак, л','Норма л/100 км','Місто, %','Траса, %','Бездоріжжя, %','Ставка місто','Ставка траса','Ставка бездоріжжя','Початковий залишок, л','Перший день','Логотип'],[1,2,12]);
     mkSheet_(ss,TAB.d,['Авто','Дата','Маршрут','Виїзд','Приїзд','Вантаж','Маса, т'].concat(DAY_M),[1,2,3,4,5,6,8,9,10,11,12,13,14,15,16]);
-    mkSheet_(ss,TAB.l,['Номер листа','Авто','Перший день','Дійсний до','Водій','Старший машини','Маршрут','Номер документа','Дата документа','Підстава','Марка','Номерний знак','Група експлуатації','Вантаж'],[1,2,3,4,5,6,7,8,9,10,11,12,13,14]);
+    mkSheet_(ss,TAB.l,LET_H,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]);
     const st=mkSheet_(ss,TAB.s,['Ключ','Значення'],[1,2]);
     st.getRange(2,1,6,2).setValues([['unit',String(b.unit||'').trim()],['tech','ст.л-нт Прізвище'],['ktp','с-нт Прізвище'],['instr','п/п-к Прізвище'],['chief','м-р Прізвище'],['check','ком. роти ст.л-нт Прізвище']]);
     gsh_();
