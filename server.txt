@@ -191,7 +191,7 @@ function authorize_(){DriveApp.getRootFolder();UrlFetchApp.fetch('https://www.go
 const fc_=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
 const sh2_=d=>d.slice(0,6)+d.slice(8);
 // ===== Заповнення бланка (єдина логіка для додатка й сервера) =====
-function lmSlot(n,s){if(!s)return null;if(s.m==='raw')return s.v;if(s.m==='pad')return '_'.repeat(s.l)+s.v+'_'.repeat(s.r);
+function lmSlot(n,s){if(!s)return null;if(s.m==='raw')return s.v;if(s.m==='end'){const k=Math.max(0,n-s.v.length-(s.r||2));return '_'.repeat(k)+s.v+'_'.repeat(Math.max(0,n-k-s.v.length))}if(s.m==='pad')return '_'.repeat(s.l)+s.v+'_'.repeat(s.r);
  if(s.m==='ctr'){const k=Math.max(0,n-s.v.length),l=Math.ceil(k/2);return '_'.repeat(l)+s.v+'_'.repeat(k-l)}
  const t='_'.repeat(s.l||0)+s.v;return t+'_'.repeat(Math.max(0,n-t.length))}
 function lmBuild(S,L,F,H){
@@ -199,16 +199,17 @@ function lmBuild(S,L,F,H){
  const fc=v=>(Math.round(v*100)/100).toFixed(2).replace('.',','),sh=d=>d.slice(0,6)+d.slice(8),tm=(t,d)=>'('+t+') '+d,P=(m,a,v,o)=>{if(v!==''&&v!=null)m.push([a,v,o||{}])};
  const sp=s=>{s=String(s||'').replace(/_+/g,' ').replace(/\s+/g,' ').trim();if(!s)return['',''];const t=s.split(/\s+/),l=t.pop(),I=/^[А-ЯІЇЄҐA-Z]\.?$/;let nm;
   if(/^[А-ЯІЇЄҐA-Z]\.[^\s.]+/.test(l))nm=l;else if(t.length&&I.test(l)&&!/\.$/.test(t[t.length-1])){const q=t.pop();nm=l.replace('.','')+'. '+q}else if(t.length&&/^[А-ЯІЇЄҐA-Z]\.$/.test(t[t.length-1])){nm=t.pop()+' '+l}else nm=l;return[t.join(' '),nm]};
- const comp=(s,n)=>{const r=sp(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v});
+ const PR={};['tech','ktp','instr','chief','check'].forEach(k=>{if(F[k+'_n'])PR[F[k]]=[String(F[k+'_r']||'').trim(),String(F[k+'_n']).trim()]});const spx=s=>PR[s]||sp(s);
+ const comp=(s,n)=>{const r=spx(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v}),B=o=>o?Object.assign(o,{b:1}):o,EN=(v,r)=>v?{m:'end',r,v,b:1}:null;
  // дні з поїздками у вікні листа (максимум 10)
  const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
  U.length=Math.min(U.length,10);
  // титул, корінець
- P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,S1(1,comp(F.instr,8))]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
- P(M1,'K3',[{m:'raw',v:' '+L.n}]);P(M1,'G5',[S1(2,comp(L.dr,8))]);if(L.st)P(M1,'L5',[S1(2,comp(L.st,8))]);P(M1,'G7',[S1(1,L.rt)]);P(M1,'G8',[S1(0,comp(F.chief,8))]);
+ P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,EN(comp(F.instr,14),2)]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
+ P(M1,'K3',[{m:'raw',v:' '+L.n}]);P(M1,'G5',[B(S1(2,comp(L.dr,8)))]);if(L.st)P(M1,'L5',[S1(2,comp(L.st,8))]);P(M1,'G7',[S1(1,L.rt)]);P(M1,'G8',[EN(comp(F.chief,8),2)]);
  // рядки днів
- const T=sp(F.tech),K=sp(F.ktp);
- U.forEach((u,i)=>{const o=u.r.o.filter(v=>v!=null),r=14+i;P(M1,'G'+r,T[0]+'_________'+T[1]+'  '+u.d+'р',{al:'right'});P(M1,'J'+r,K[0]+' _________'+K[1]+' '+u.d+'р',{al:'right'});P(M1,'N'+r,Math.min(...o));P(M1,'P'+r,Math.max(...o))});
+ const T=spx(F.tech),K=spx(F.ktp),tb=(T[0]+'_________'+T[1]).length,kb=(K[0]+' _________'+K[1]).length;
+ U.forEach((u,i)=>{const o=u.r.o.filter(v=>v!=null),r=14+i;P(M1,'G'+r,T[0]+'_________'+T[1]+'  '+u.d+'р',{al:'right',bp:tb});P(M1,'J'+r,K[0]+' _________'+K[1]+' '+u.d+'р',{al:'right',bp:kb});P(M1,'N'+r,Math.min(...o));P(M1,'P'+r,Math.max(...o))});
  for(let i=U.length;i<10;i++){const e='“      “       '+L.e.slice(6)+'р ';P(M1,'G'+(14+i),e,{al:'right'});P(M1,'J'+(14+i),e,{al:'right'})}
  const z=t=>String(t||'').replace(/^0(\d:)/,'$1')||'     ';P(M1,'N12',tm(z(L.ts||'8:00'),sh(L.s)),{pt:7});P(M1,'P12',tm(z(L.te||'8:00'),sh(L.e)),{pt:7});
  if(U.length){const f=U[0],l=U[U.length-1];P(M1,'O12',tm(z(f.y.t1),sh(f.d)),{pt:8});P(M1,'Q12',tm(z(l.y.t2),sh(l.d)),{pt:8})}
@@ -227,22 +228,25 @@ function lmBuild(S,L,F,H){
   P(M1,'G29','ДП');if(b0!=null){P(M1,'I29',fc(b0));P(M1,'L29',fc(b0+fu-tl))}P(M1,'N29',fc(tl));P(M1,'O29',nrm+'л/100км');
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
  // низ зворотного боку
- P(M2,'A32',[S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':'')]);P(M2,'A34',[S1(2,comp(F.check,9))]);P(M2,'A36',[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
+ P(M2,'A32',[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A34',[B(S1(2,comp(F.check,9)))]);P(M2,'A36',[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
  return[M1,M2,{trips:U.length}]}
 
 function letterMaps_(S,L){
   const F=Object.assign({tech:'ст.л-нт Прізвище',ktp:'с-нт Прізвище',instr:'п/п-к Прізвище',chief:'м-р Прізвище',check:'ком. роти ст.л-нт Прізвище'},S.cfg||{});
   return lmBuild(S,L,F,{key:key_,add:add_});
 }
-function slots_(cell,specs){
-  const rv=cell.getRichTextValue();if(!rv)return;let i=0,txt='';const spans=[];
-  rv.getRuns().forEach(run=>{let t=run.getText();
-    t=t.replace(/_{3,}/g,m=>{const x=lmSlot(m.length,specs[i++]);return x==null?m:x});
-    spans.push([txt.length,txt.length+t.length,run.getTextStyle()]);txt+=t});
-  const b=SpreadsheetApp.newRichTextValue().setText(txt);spans.forEach(s=>{if(s[1]>s[0])b.setTextStyle(s[0],s[1],s[2])});cell.setRichTextValue(b.build());
-}
-function fill_(sh,map){map.forEach(e=>{const r=sh.getRange(e[0]);if(Array.isArray(e[1]))slots_(r,e[1]);
-  else{r.setNumberFormat('@').setValue(e[1]).setHorizontalAlignment(e[2].al||'center');if(e[2].pt)r.setFontSize(e[2].pt)}})}
+function slots_(cell,specs,o){
+  const rv=cell.getRichTextValue();if(!rv)return;let i=0,txt='';const spans=[],marks=[];
+  rv.getRuns().forEach(run=>{const src=run.getText(),st=run.getTextStyle(),re=/_{3,}/g;let t='',p=0,m;
+    while((m=re.exec(src))){t+=src.slice(p,m.index);const sp=specs[i++],x=lmSlot(m[0].length,sp);
+      if(x==null)t+=m[0];else{const j=sp&&sp.v?x.indexOf(sp.v):-1;if(j>=0)marks.push([txt.length+t.length+j,sp.v.length,!!sp.b,st]);t+=x}p=m.index+m[0].length}
+    t+=src.slice(p);spans.push([txt.length,txt.length+t.length,st]);txt+=t});
+  const b=SpreadsheetApp.newRichTextValue().setText(txt);spans.forEach(s=>{if(s[1]>s[0])b.setTextStyle(s[0],s[1],s[2])});
+  marks.forEach(k=>{if(!k[2]&&!o.hand)return;const ts=k[3].copy();if(k[2])ts.setBold(true);if(o.hand)ts.setFontFamily('Caveat');b.setTextStyle(k[0],k[0]+k[1],ts.build())});
+  cell.setRichTextValue(b.build())}
+function fill_(sh,map,o){o=o||{};map.forEach(e=>{const r=sh.getRange(e[0]),q=e[2]||{};if(Array.isArray(e[1]))return slots_(r,e[1],o);
+  const v=String(e[1]);r.setNumberFormat('@').setHorizontalAlignment(q.al||'center');if(q.pt)r.setFontSize(q.pt);if(o.hand)r.setFontFamily('Caveat');
+  if(q.bp){const bs=SpreadsheetApp.newTextStyle().setBold(true);if(o.hand)bs.setFontFamily('Caveat');r.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).setTextStyle(0,Math.min(q.bp,v.length),bs.build()).build())}else r.setValue(v)})}
 function trim_(sh,rc){if(sh.getMaxColumns()>rc[1])sh.deleteColumns(rc[1]+1,sh.getMaxColumns()-rc[1]);if(sh.getMaxRows()>rc[0])sh.deleteRows(rc[0]+1,sh.getMaxRows()-rc[0])}
 function pdf_(u,b){
   const S=state_(u,b.token),L=S.lets.filter(x=>String(x.n)===String(b.n)&&x.c===b.c)[0];if(!L)throw new Error('Лист не знайдено');
@@ -253,7 +257,9 @@ function pdf_(u,b){
     const cp=[t1,t2].map((t,i)=>{const c=t.copyTo(tmp);c.setName('Лист'+(i+1));return c});
     tmp.deleteSheet(tmp.getSheets()[0]);
     const un=String((S.cfg&&S.cfg.unit)||'').trim(),LEG_U=String.fromCharCode(1040)+'7035';cp[0].createTextFinder('{unit}').matchCase(true).replaceAllWith(un);if(un&&un!==LEG_U)cp[0].createTextFinder(LEG_U).matchCase(true).replaceAllWith(un);
-    cp.forEach((sh,i)=>{trim_(sh,i?[36,22]:[32,17]);fill_(sh,maps[i])});
+    const hand=String((S.cfg&&S.cfg.hand)||'')==='1';
+    if(un)cp[0].createTextFinder(un).matchCase(true).findAll().forEach(r=>{const rv=r.getRichTextValue(),v=rv?rv.getText():'',j=v.indexOf(un);if(j<0)return;const ts=rv.getTextStyle(j,j+un.length).copy().setBold(true);if(hand)ts.setFontFamily('Caveat');r.setRichTextValue(rv.copy().setTextStyle(j,j+un.length,ts.build()).build())});
+    cp.forEach((sh,i)=>{trim_(sh,i?[36,22]:[32,17]);fill_(sh,maps[i],{hand})});
     SpreadsheetApp.flush();
     const url='https://docs.google.com/spreadsheets/d/'+id+'/export?format=pdf&size=A4&portrait=false&scale=4&gridlines=false&printtitle=false&sheetnames=false&pagenumbers=false&fzr=false&top_margin=0.25&bottom_margin=0.25&left_margin=0.25&right_margin=0.25&horizontal_alignment=CENTER&vertical_alignment=TOP';
     const r=UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
