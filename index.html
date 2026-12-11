@@ -506,12 +506,13 @@ document.addEventListener('click',e=>{
 function newForm(E,open){
   const P=E||letsOf(sel)[0]||{},cc=E?E.c:sel,f=(id,t,v)=>`<label>${t}</label><input id="nl${id}" style="font-size:16px" value="${esc(v||'')}">`;
   return `<details style="padding:8px 16px"${E||open?' open':''}><summary><b>${E?'✏️ Зміна листа № '+esc(E.n):'＋ Видати новий лист'}</b></summary><label>Авто</label><select id="nlc">${S.cars.map(c=>`<option${c===cc?' selected':''}>${esc(c)}</option>`).join('')}</select>`+
-  f('n','Номер листа',E?E.n:'')+f('dd','Дата документа (коли видано)',E?E.dd:cur)+f('s','Вибуття по наряду (дд.мм.рррр)',E?E.s:cur)+`<label>Час вибуття по наряду</label><input id="nlts" type="time" style="font-size:16px" value="${esc(E&&E.ts||'08:00')}">`+f('e','Прибуття по наряду (максимум 15 днів)',E?E.e:add(cur,15))+`<label>Час прибуття по наряду</label><input id="nlte" type="time" style="font-size:16px" value="${esc(E&&E.te||'08:00')}">`+`<label>Дні поїздок у бланку (максимум 10)</label><div id="nldy">${dyHtml(cc,E?E.s:cur,E?E.e:add(cur,15),E&&E.dy?E.dy.split(','):null)}</div>`+f('dr','Водій (звання, ПІБ)',P.dr)+f('st','Старший машини',P.st)+f('rt','Маршрут руху (шапка)',P.rt)+
+  f('n','Номер листа',E?E.n:'')+f('dd','Дата документа (коли видано)',E?E.dd:cur)+f('s','Вибуття по наряду (дд.мм.рррр)',E?E.s:cur)+`<label>Час вибуття по наряду</label><input id="nlts" type="time" style="font-size:16px" value="${esc(E&&E.ts||'08:00')}">`+f('e','Прибуття по наряду (максимум 15 днів)',E?E.e:add(cur,15))+`<label>Час прибуття по наряду</label><input id="nlte" type="time" style="font-size:16px" value="${esc(E&&E.te||'08:00')}">`+`<label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="nlnt" style="width:auto;margin:0"${E&&E.nt==='1'?' checked':''}> Авто не виїжджало за період наряду</label><div id="nlodw" style="display:${E&&E.nt==='1'?'block':'none'}"><label>Останній показник одометра</label><input id="nlod" inputmode="decimal" style="font-size:16px" value="${esc(E&&E.od?E.od:odoLast(cc))}"></div><div id="nldyw" style="display:${E&&E.nt==='1'?'none':'block'}"><label>Дні поїздок у бланку (максимум 10)</label><div id="nldy">${dyHtml(cc,E?E.s:cur,E?E.e:add(cur,15),E&&E.dy?E.dy.split(','):null)}</div></div>`+f('dr','Водій (звання, ПІБ)',P.dr)+f('st','Старший машини',P.st)+f('rt','Маршрут руху (шапка)',P.rt)+
   f('dn','№ документа',E?E.dn:'')+f('bs','Підстава',P.bs||'Наряд')+f('mk','Марка машини',E?E.mk:(P.mk||cc))+f('pl','Номерний знак',E?E.pl:((S.plates||{})[cc]||P.pl))+f('gr','Група експлуатації',P.gr)+f('cg','Вантаж',P.cg)+
   `<div class="btns">${E?'<button id="lsv">Зберегти зміни</button><button id="lcn" class="sec">Скасувати</button>':'<button id="lmk">Створити лист</button>'}</div></details>`;
 }
 async function saveLet(edit){
-  const L0=LETS[+$('#lsel').value],l={c:$('#nlc').value};['n','s','e','dr','st','rt','dn','dd','bs','mk','pl','gr','cg','ts','te'].forEach(k=>l[k]=$('#nl'+k).value.trim());l.dy=[...document.querySelectorAll('#nldy input:checked')].map(x=>x.value).join(',');
+  const L0=LETS[+$('#lsel').value],l={c:$('#nlc').value};['n','s','e','dr','st','rt','dn','dd','bs','mk','pl','gr','cg','ts','te'].forEach(k=>l[k]=$('#nl'+k).value.trim());const NT=!!($('#nlnt')&&$('#nlnt').checked);l.nt=NT?'1':'';l.od=NT?$('#nlod').value.trim().replace(',','.'):'';l.dy=NT?'':[...document.querySelectorAll('#nldy input:checked')].map(x=>x.value).join(',');
+  if(NT){if(l.od===''||isNaN(+l.od)){alert('Вкажіть останній показник одометра');return}if(ntConflict(l.c,l.s,l.e)){alert('У період наряду є записи одометра — авто виїжджало. Зніміть позначку «не виїжджало» і виберіть дні поїздок.');return}}
   sel=l.c;const p={type:'letter',l};if(edit&&L0)p.orig={n:L0.n,c:L0.c};
   await send([p]);const er=$('#st').className==='err'?$('#st').textContent:'';openLet({n:l.n,c:l.c});if(er)alert(er);
 }
@@ -840,6 +841,8 @@ const r1=render;render=function(){r1();try{upd()}catch(e){}};
 })();
 // ---- Лист: період по наряду (до 15 днів) і вибір днів поїздок (до 10) ----
 const DRE=/^\d\d\.\d\d\.\d{4}$/;
+function odoLast(c){const rs=(S.data&&S.data[c])||[];let v='';for(const r of rs){const a=(r.o||[]).filter(x=>x!=null);if(a.length)v=Math.max(...a)}return v===''?'':String(v)}
+function ntConflict(c,s,e){if(!DRE.test(s||'')||!DRE.test(e||''))return false;return((S.data&&S.data[c])||[]).some(r=>key(r.d)>=key(s)&&key(r.d)<=key(e)&&(r.o||[]).some(x=>x!=null))}
 function dyHtml(c,s,e,pk){if(!DRE.test(s||'')||!DRE.test(e||'')||key(e)<key(s))return '<div class="sm">Вкажіть дати вибуття і прибуття по наряду</div>';
  const rows=S.data[c]||[],W=['нд','пн','вт','ср','чт','пт','сб'];let h='',n=0,on=0;
  for(let d=s;key(d)<=key(e)&&n<16;d=add(d,1),n++){const r=rows.find(x=>x.d===d),has=!!(r&&r.o.some(v=>v!=null)),ck=has&&(pk?pk.indexOf(d)>=0:on<10);if(ck)on++;
@@ -850,6 +853,8 @@ function dyHtml(c,s,e,pk){if(!DRE.test(s||'')||!DRE.test(e||'')||key(e)<key(s))r
 function clamp(){const s=$('#nls'),e=$('#nle');if(!s||!e)return false;const a=s.value.trim(),b=e.value.trim();if(!DRE.test(a))return false;const mx=add(a,15);
  if(!DRE.test(b)||key(b)<key(a)){e.value=mx;return false}
  if(key(b)>key(mx)){e.value=mx;status('Лист не може діяти довше 15 днів. Дату обмежено до '+mx,1);return true}return false}
+document.addEventListener('change',e=>{if(e.target.id!=='nlnt')return;const on=e.target.checked;if(on&&ntConflict($('#nlc').value,$('#nls').value.trim(),$('#nle').value.trim())){e.target.checked=false;status('У цей період є записи одометра — авто виїжджало',1);return}
+  $('#nlodw').style.display=on?'block':'none';$('#nldyw').style.display=on?'none':'block';if(on&&!$('#nlod').value.trim())$('#nlod').value=odoLast($('#nlc').value)});
 function redy(){const b=$('#nldy');if(!b)return;const pk=[...b.querySelectorAll('input:checked')].map(x=>x.value);b.innerHTML=dyHtml($('#nlc').value,$('#nls').value.trim(),$('#nle').value.trim(),pk.length?pk:null)}
 document.addEventListener('change',e=>{const id=e.target.id;if(id==='nls'||id==='nle'||id==='nlc'){clamp();redy()}
  else if(e.target.closest&&e.target.closest('#nldy')&&e.target.checked&&document.querySelectorAll('#nldy input:checked').length>10){e.target.checked=false;status('У бланку максимум 10 днів поїздок',1)}});
@@ -886,6 +891,7 @@ function lmBuild(S,L,F,H){
  // дні з поїздками у вікні листа (максимум 10)
  const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
  U.length=Math.min(U.length,10);
+ const NT=L.nt==='1'&&L.od!==''&&L.od!=null&&!isNaN(+L.od),OD=NT?+L.od:null;if(NT)U.length=0;
  // титул, корінець
  P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,EN(comp(F.instr,14),2)]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
  P(M1,'K3',[{m:'raw',v:' '+L.n}]);P(M1,'G5',[B(S1(2,comp(L.dr,8)))]);if(L.st)P(M1,'L5',[S1(2,comp(L.st,8))]);P(M1,'G7',[S1(1,L.rt)]);P(M1,'G8',[EN(comp(F.chief,8),2)]);
@@ -893,6 +899,7 @@ function lmBuild(S,L,F,H){
  const T=spx(F.tech),K=spx(F.ktp),tb=(T[0]+'_________'+T[1]).length,kb=(K[0]+' _________'+K[1]).length;
  U.forEach((u,i)=>{const o=u.r.o.filter(v=>v!=null),r=14+i;P(M1,'G'+r,T[0]+'_________'+T[1]+'  '+u.d+'р',{al:'right',bp:tb});P(M1,'J'+r,K[0]+' _________'+K[1]+' '+u.d+'р',{al:'right',bp:kb});P(M1,'N'+r,Math.min(...o));P(M1,'P'+r,Math.max(...o))});
  for(let i=U.length;i<10;i++){const e='“      “       '+L.e.slice(6)+'р ';P(M1,'G'+(14+i),e,{al:'right'});P(M1,'J'+(14+i),e,{al:'right'})}
+ if(NT){P(M1,'N14',OD);P(M1,'P14',OD)}
  const z=t=>String(t||'').replace(/^0(\d:)/,'$1')||'     ';P(M1,'N12',tm(z(L.ts||'8:00'),sh(L.s)),{pt:7});P(M1,'P12',tm(z(L.te||'8:00'),sh(L.e)),{pt:7});
  if(U.length){const f=U[0],l=U[U.length-1];P(M1,'O12',tm(z(f.y.t1),sh(f.d)),{pt:8});const nx=/\+$/.test(l.y.t2||'');P(M1,'Q12',tm(z(String(l.y.t2||'').replace(/\+$/,'')),sh(nx?add(l.d,1):l.d)),{pt:8})}
  P(M1,'G26',L.dn);P(M1,'H26',L.dd?sh(L.dd):'');P(M1,'I26',L.bs);P(M1,'J26',L.mk);P(M1,'L26',L.pl);P(M1,'O26',L.gr);P(M1,'P26',L.cg);
@@ -905,7 +912,12 @@ function lmBuild(S,L,F,H){
    P(M2,'H'+r,b-a,o8);P(M2,'I'+r,'Х',o8);P(M2,'J'+r,nrm,o8);P(M2,'K'+r,'/',o8);P(M2,'L'+r,ad>0?'100+':ad<0?'100-':'100=',o8);P(M2,'M'+r,ad?Math.abs(ad)+'%=':'',o8);P(M2,'N'+r,fc(res),{pt:8,al:'right'});P(M2,'P'+r,a+'   -   '+b,{pt:b-a>=0&&String(a+b).length>12?8:9})})});
  if(k){P(M2,'A29','Всього пройдено кілометрів',{pt:8,al:'right'});P(M2,'H29',km,{pt:8});P(M2,'A30','Всього витрачено ДП',{pt:8,al:'right'});P(M2,'N30',fc(tl),{pt:8})}
  // пальне (розділ 1)
- if(U.length){const i=rows.indexOf(U[0].r);let b0=null;if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(U[0].r.l||0)+(U[0].r.s||0)-(U[0].r.f||0);
+ if(NT){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
+  if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+  const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
+  P(M1,'G29','ДП');if(b0!=null){P(M1,'I29',fc(b0));if(fu)P(M1,'L29',fc(b0+fu))}P(M1,'O29',nrm+'л/100км');
+  fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
+ else if(U.length){const i=rows.indexOf(U[0].r);let b0=null;if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(U[0].r.l||0)+(U[0].r.s||0)-(U[0].r.f||0);
   const a0=key(U[0].d),a1=key(U[U.length-1].d),fr=rows.filter(x=>key(x.d)>=a0&&key(x.d)<=a1&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
   P(M1,'G29','ДП');if(b0!=null){P(M1,'I29',fc(b0));P(M1,'L29',fc(b0+fu-tl))}P(M1,'N29',fc(tl));P(M1,'O29',nrm+'л/100км');
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
@@ -939,7 +951,7 @@ function genPages(){const D=genData(),PP=11,ch=[];for(let i=0;i<D.rows.length;i+
   const G=genCfg(),org=orgName(),sub=[G.name,G.brand,G.engine?'двигун № '+G.engine:'',G.fuel,G.tank?'бак '+r2(G.tank)+' л':'',G.gk?'норма '+r2(G.gk)+' л/год':''].filter(Boolean).join(' · ');
   const sg=k=>'<div style="flex:1"><div style="display:flex;align-items:flex-end;gap:10px"><div style="flex:0 0 auto;font-size:14px">'+k[0]+'</div><div style="flex:1;border-bottom:1px solid #000;height:20px"></div><div style="font-weight:700;font-size:14px">'+esc(sigName(k[1]))+'</div></div><div style="text-align:center;font-size:10px;margin-right:'+(k[1]==='tech'?'0':'0')+'">(підпис)</div></div>';
   return ch.map((c,i)=>{const last=i===ch.length-1;
-    return `<div class="grp"><div style="text-align:center">${org?`<div style="font-size:19px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">${esc(org)}</div>`:''}<div style="border-top:2.5px solid #000;border-bottom:.75px solid #000;height:3px;margin:7px 0 12px"></div><div style="font-size:20px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">Відомість обліку роботи та витрати пального генератора</div>${sub?`<div style="font-size:14px;font-weight:700;margin-top:4px">${esc(sub)}</div>`:''}<div style="font-size:13px;margin-top:4px">Період: ${D.r.f} — ${D.r.t} · Залишок на початок: ${fmt(D.open)} л</div></div><table class="gt"><thead><tr><th>Дата</th><th>Заправка, л</th><th>Години роботи</th><th>Витрачено, л</th><th>Залишок, л</th></tr></thead><tbody>${c.map(x=>`<tr><td>${x.d}</td><td>${x.f==null?'':fmt(x.f)}</td><td>${x.h==null?'':fmt(x.h)}</td><td>${x.l==null?'':fmt(x.l)}</td><td>${fmt(x.b)}</td></tr>`).join('')||'<tr><td colspan="5">За цей період записів немає</td></tr>'}${last&&D.rows.length?`<tr class="gtot"><td>Разом</td><td>${fmt(D.f)}</td><td>${fmt(D.h)}</td><td>${fmt(D.l)}</td><td>${fmt(D.end)}</td></tr>`:''}</tbody></table>${last?`<div style="display:flex;gap:50px;margin-top:22px">${sg(['Склав: старший технік','tech'])}${sg(['Перевірив: начальник СВТ','chief'])}</div>`:''}<div class="gfoot">Сторінка ${i+1} з ${ch.length} · сформовано ${new Date().toLocaleDateString('uk-UA')}</div></div>`})}
+    return `<div class="grp"><div style="text-align:center">${org?`<div style="font-size:19px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">${esc(org)}</div>`:''}<div style="border-top:2.5px solid #000;border-bottom:.75px solid #000;height:3px;margin:7px 0 12px"></div><div style="font-size:20px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">Відомість обліку роботи та витрати пального генератора</div>${sub?`<div style="font-size:14px;font-weight:700;margin-top:4px">${esc(sub)}</div>`:''}<div style="font-size:13px;margin-top:4px">Період: ${D.r.f} — ${D.r.t} · Залишок на початок: ${fmt(D.open)} л</div></div><table class="gt"><thead><tr><th>Дата</th><th>Заправка, л</th><th>Години роботи</th><th>Витрачено, л</th><th>Залишок, л</th></tr></thead><tbody>${c.map(x=>`<tr><td>${x.d}</td><td>${x.f==null?'':fmt(x.f)}</td><td>${x.h==null?'':fmt(x.h)}</td><td>${x.l==null?'':fmt(x.l)}</td><td>${fmt(x.b)}</td></tr>`).join('')||'<tr><td colspan="5">За цей період записів немає</td></tr>'}${last&&D.rows.length?`<tr class="gtot"><td>Разом</td><td>${fmt(D.f)}</td><td>${fmt(D.h)}</td><td>${fmt(D.l)}</td><td>${fmt(D.end)}</td></tr>`:''}</tbody></table>${last?`<div style="display:flex;gap:50px;margin-top:22px"><div style="flex:1">${repSigRow()}</div>${sg(['Перевірив: начальник СВТ','chief'])}</div>`:''}<div class="gfoot">Сторінка ${i+1} з ${ch.length} · сформовано ${new Date().toLocaleDateString('uk-UA')}</div></div>`})}
 async function genPdf(){const b=$('#gpdf');b.disabled=true;b.textContent='Готую PDF…';
   const host=document.createElement('div');host.style.cssText='position:fixed;left:-20000px;top:0;width:1122px';host.innerHTML=genPages().join('');document.body.appendChild(host);
   try{await loadLib();const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),pg=[...host.querySelectorAll('.grp')];
@@ -1021,7 +1033,8 @@ document.querySelectorAll('#nav button').forEach(b=>{b.onclick=()=>goTab(b.datas
 
 // ---- Налаштування ----
 let SV={v:'root',i:0};
-const NMS=[['tech','Старший технік (звання, прізвище)'],['ktp','Начальник КТП (звання, прізвище)'],['instr','Хто проінструктував водія'],['chief','Начальник служби військової техніки'],['check','Хто перевірив правильність оформлення']];
+window.ugOn=function(u,c){return S.gens?!!(u.gall||(u.gl||[]).includes(c)):!!u.gen};
+const NMS=[['rep','Звіт склав (звання, прізвище)'],['tech','Старший технік (звання, прізвище)'],['ktp','Начальник КТП (звання, прізвище)'],['instr','Хто проінструктував водія'],['chief','Начальник служби військової техніки'],['check','Хто перевірив правильність оформлення']];
 const CFD={tech:'ст.л-нт Прізвище',ktp:'с-нт Прізвище',instr:'п/п-к Прізвище',chief:'м-р Прізвище',check:'ком. роти ст.л-нт Прізвище'};
 const cfgNow=()=>{let l={};if(DEMO){try{l=JSON.parse(ls('lcfg')||'{}')}catch(e){}}return{...CFD,...((S&&S.cfg)||{}),...l}};
 const unitNow=()=>(S&&S.cfg&&S.cfg.unit)||(DEMO?ls('unit'):'')||'';
@@ -1060,9 +1073,9 @@ function drawSet(){
   }else if(v==='add'){
     h+=`<div class="card"><label style="margin-top:0">Назва (напр. Toyota Hilux)</label><input id="cn" placeholder="Toyota Hilux"><label>Початковий залишок пального, л</label><input id="cs" inputmode="decimal" value="0">${normBox('n',null,[10,-15,0])}<label>Номерний знак (необов'язково)</label><input id="cp" placeholder="AA1234BB"><label>Вид пального (необов'язково)</label><input id="nfu" list="fuels" placeholder="напр. Бензин А-95"><label>Об'єм бака, л (необов'язково)</label><input id="nt" inputmode="decimal" placeholder="напр. 80"><label>Логотип (необов'язково)</label><input id="cf" type="file" accept="image/*"><div class="btns"><button id="cadd">Додати авто</button></div></div>`;
   }else if(v==='users'){
-    const U=S.users||[],cols=[...S.cars,'Генератор'];
-    h+=`<div class="sm" style="margin:4px 4px 8px">Натисніть на клітинку, щоб дати або забрати доступ. Натисніть на ім'я, щоб змінити логін, пароль чи роль.</div><div class="card" style="overflow-x:auto;padding:8px"><table class="ut"><thead><tr><th>Користувач</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`+
-      U.map((u,i)=>`<tr><td><button class="ulk" data-uedit="${i}">${esc(u.login)}<small>${u.role==='admin'?'адмін':u.role==='viewer'?'глядач':'водій'}</small></button></td>${cols.map((c,j)=>{const gn=j===S.cars.length;return u.role==='admin'?'<td><span class="uon">✅</span></td>':`<td><button class="ucell" data-uacc="${i}|${j}">${(gn?u.gen:u.cl.includes(c))?'✅':'·'}</button></td>`}).join('')}</tr>`).join('')+
+    const U=S.users||[],GC=S.gens?S.gens.map(g=>g.name):['Генератор'],cols=[...S.cars,...GC],nc=S.cars.length;
+    h+=`<div class="sm" style="margin:4px 4px 8px">Натисніть на клітинку, щоб дати або забрати доступ. Натисніть на ім'я, щоб змінити логін, пароль чи роль.</div><div class="card" style="overflow-x:auto;padding:8px"><table class="ut"><thead><tr><th>Користувач</th>${cols.map((c,j)=>`<th>${j>=nc?'⚡ ':''}${esc(c)}</th>`).join('')}</tr></thead><tbody>`+
+      U.map((u,i)=>`<tr><td><button class="ulk" data-uedit="${i}">${esc(u.login)}<small>${u.role==='admin'?'адмін':u.role==='viewer'?'глядач':'водій'}</small></button></td>${cols.map((c,j)=>{const gn=j>=nc;return u.role==='admin'?'<td><span class="uon">✅</span></td>':`<td><button class="ucell" data-uacc="${i}|${j}">${(gn?ugOn(u,c):u.cl.includes(c))?'✅':'·'}</button></td>`}).join('')}</tr>`).join('')+
       `</tbody></table></div><div class="ig"><button class="ir acc" data-uedit="-1"><span class="rt">＋ Додати користувача</span></button></div>`;
   }else if(v==='uedit'){
     const nu=SV.i<0,u=nu?{login:'',pass:'',role:'driver'}:(S.users[SV.i]||{login:'',pass:'',role:'driver'}),me=!nu&&u.login===S.me;
@@ -1138,7 +1151,7 @@ document.addEventListener('click',async e=>{
     const fl=$('#cf').files[0];let lg='';if(fl){try{lg=await readLogo(fl)}catch(x){return alert(x.message)}}
     const fu=(($('#nfu')||{}).value||'').trim();root();await cmSend({type:'caradd',car:c,start:st,rates:n.rates,base:n.base,adj:n.adj,plate:$('#cp').value.trim(),tank:tk,img:lg,fuel:fu});if(S.cars.includes(c))setFuelOf(c,fu);if(DEMO&&lg&&S.cars.includes(c)){setLogo(c,lg);drawCm()}}
   else if(d.uedit!==undefined){SV={v:'uedit',i:+d.uedit};drawSet();top()}
-  else if(d.uacc!==undefined){const[i,j]=d.uacc.split('|').map(Number),u=S.users[i],gn=j===S.cars.length,c=gn?'Генератор':S.cars[j];await cmSend({type:'useracc',login:u.login,car:c,on:!(gn?u.gen:u.cl.includes(c))})}
+  else if(d.uacc!==undefined){const[i,j]=d.uacc.split('|').map(Number),u=S.users[i],nc=S.cars.length,gn=j>=nc,c=gn?(S.gens?(S.gens[j-nc]||{}).name:'Генератор'):S.cars[j];if(c)await cmSend(gn&&S.gens?{type:'useracc',login:u.login,gname:c,on:!ugOn(u,c)}:{type:'useracc',login:u.login,car:c,on:!(gn?u.gen:u.cl.includes(c))})}
   else if(t.id==='upv'){const p=$('#up');p.type=p.type==='password'?'text':'password'}
   else if(t.id==='usave'){const nu=SV.i<0,u=nu?null:S.users[SV.i],login=$('#ul').value.trim(),pass=$('#up').value,role=$('#ur').value;
     if(!login||!pass)return alert('Впишіть логін і пароль');
@@ -1269,9 +1282,9 @@ function fuelRep(p,inr){const R=S.cars.map(n=>{const all=S.data[n]||[],rs=all.fi
  const f2=x=>x==null?'—':(Math.round(x*100)/100).toLocaleString('uk-UA');
  $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Пробіг, км</th><th>Сер., л/100 км</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  
- let gt='';if(gok()&&S.gens&&S.gens.length){const GR2=S.gens.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.engine?'№ '+g.engine:''].filter(Boolean).join(', ')||'—',op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op,sm('h')]}),
+ let gt='';if(gok()&&S.gens&&S.gens.length){const GR2=S.gens.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.fuel,g.engine?'двигун № '+g.engine:'',g.tank?'бак '+f2(g.tank)+' л':'',g.gk?'норма '+f2(g.gk)+' л/год':''].filter(Boolean).join(', ')||'—',op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op,sm('h')]}),
    TT=['Разом','—'].concat([2,3,4,5,6].map(i=>GR2.reduce((a,r)=>a+(r[i]||0),0)));
-  gt='<div class="sm" style="font-weight:700;margin:16px 0 6px">Генератори</div><table class="h"><thead><tr><th>Генератор</th><th>Марка, двигун</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Мотогодини</th></tr></thead><tbody>'+GR2.concat([TT]).map((r,i)=>'<tr'+(i===GR2.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td>'+r.slice(2).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+  gt='<div class="sm" style="font-weight:700;margin:16px 0 6px">Генератори</div><table class="h"><thead><tr><th>Генератор</th><th>Дані генератора</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Мотогодини</th></tr></thead><tbody>'+GR2.concat([TT]).map((r,i)=>'<tr'+(i===GR2.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td>'+r.slice(2).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
  if(gt)$('#hbody').insertAdjacentHTML('afterbegin','<div class="sm" style="font-weight:700;margin:6px 0">Автомобілі</div>');
  $('#hbody').insertAdjacentHTML('beforeend',gt);
  $('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
@@ -1283,9 +1296,12 @@ document.addEventListener('change',e=>{if(e.target.id==='hpf'||e.target.id==='hp
 async function lib(u,g){if(window[g])return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function orgName(){const F=cfgNow();return String(F.rtit||F.htxt||unitNow()||'').trim()}
 function sigName(k){const F=cfgNow();return String(F[k+'_n']?((F[k+'_r']||'')+' '+F[k+'_n']):(F[k]||'')).trim()}
+function sigParts(k){const F=cfgNow();if(k==='rep'&&!F.rep_n&&!F.rep)k='tech';if(F[k+'_n'])return[String(F[k+'_r']||'').trim(),String(F[k+'_n']).trim()];const t=String(F[k]||'').trim().split(/\s+/).filter(Boolean);if(t.length<2)return['',t[0]||''];let n=t.pop();if(t.length&&/^[А-ЯІЇЄҐA-Z]\.$/.test(t[t.length-1]))n=t.pop()+' '+n;return[t.join(' '),n]}
+function repSigRow(){const p=sigParts('rep');return '<div style="display:flex;align-items:flex-end;gap:10px;font-size:14px"><div>Звіт склав:</div>'+(p[0]?'<div style="font-weight:700">'+esc(p[0])+'</div>':'')+'<div style="flex:0 0 150px;border-bottom:1px solid #000;height:20px"></div><div style="font-weight:700">'+esc(p[1])+'</div></div>'}
+function repSig(){return '<div style="margin-top:26px">'+repSigRow()+'</div>'}
 function sigHtml(rows){return '<div style="margin-top:30px">'+rows.map(([lb,k])=>'<div style="display:flex;align-items:flex-end;gap:12px;margin-top:20px"><div style="flex:0 0 40%">'+lb+'</div><div style="flex:1;border-bottom:1px solid #000;height:20px"></div><div style="flex:0 0 26%;text-align:right;font-weight:700">'+esc(sigName(k))+'</div></div><div style="display:flex;gap:12px"><div style="flex:0 0 40%"></div><div style="flex:1;text-align:center;font-size:10px">(підпис)</div><div style="flex:0 0 26%"></div></div>').join('')+'</div>'}
 function repTitle(v){if(v==='rep')return 'Відомість обліку пального по автопарку та генераторах';if(v==='tor')return 'Відомість стану технічного обслуговування';if(v==='log')return 'Журнал змін';if(/^g\d*$/.test(v))return 'Відомість обліку роботи та витрати пального генератора';return 'Відомість обліку пробігу та витрати пального'}
-function repSub(v){if(/^g\d*$/.test(v)){const g=S.gens&&v.length>1?S.gens[+v.slice(1)]:null;return g?[g.name,g.brand,g.engine?'двигун № '+g.engine:'',g.fuel].filter(Boolean).join(' · '):''}
+function repSub(v){if(/^g\d*$/.test(v)){const g=S.gens&&v.length>1?S.gens[+v.slice(1)]:null;return g?[g.name,g.brand,g.engine?'двигун № '+g.engine:'',g.fuel,g.tank?'бак '+(+g.tank)+' л':'',g.gk?'норма '+(+g.gk)+' л/год':''].filter(Boolean).join(' · '):''}
   if(v==='rep'||v==='tor'||v==='log')return '';const n=S.cars[+v];if(!n)return '';return [n,(S.plates||{})[n],fuelOf(n)].filter(Boolean).join(' · ')}
 function repEl(){const o=$('#hs').selectedOptions[0],v=$('#hs').value,tt=o?o.textContent:'Звіт',org=orgName(),w=document.createElement('div'),sub=repSub(v);
   w.style.cssText='width:794px;box-sizing:border-box;background:#fff;color:#000;padding:40px 44px 34px;font:13px/1.4 "Times New Roman",Times,serif';
@@ -1294,7 +1310,7 @@ function repEl(){const o=$('#hs').selectedOptions[0],v=$('#hs').value,tt=o?o.tex
    '<div style="font-size:19px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1.25">'+esc(repTitle(v))+'</div>'+
    (sub?'<div style="font-size:14px;font-weight:700;margin-top:6px">'+esc(sub)+'</div>':'')+
    '<div style="font-size:13px;margin-top:6px">'+$('#hsum').innerHTML+'</div></div><div style="margin-top:16px">'+$('#hbody').innerHTML+'</div>'+
-   (v==='log'?'':sigHtml([['Склав:<br><b>Старший технік</b>','tech'],['Перевірив:<br><b>Начальник служби військової техніки</b>','chief']]))+
+   repSig()+(v==='log'?'':sigHtml([['Перевірив:<br><b>Начальник служби військової техніки</b>','chief']]))+
    '<div style="margin-top:22px;border-top:.5px solid #000;padding-top:4px;font-size:10px;display:flex;justify-content:space-between"><span>Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</span><span>Додаток «Автопарк»</span></div>';
   w.querySelectorAll('button').forEach(x=>x.remove());w.querySelectorAll('*').forEach(x=>{x.style.color='#000';x.style.background='transparent'});
   w.querySelectorAll('table').forEach(x=>{x.style.borderCollapse='collapse';x.style.width='100%'});
