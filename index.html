@@ -295,7 +295,7 @@ function carHtml(){
   h+=tankPanel(n,row);
   const ho=lastOdo(n),bal=lastBal(n);
   h+=`<div class="card pn"><div class="ph"><span>🛣️ Одометр</span><span class="pk">Пробіг за день: <b>${row.km!=null?fmt(row.km)+' км':'—'}</b></span></div>`;
-  h+=`<div class="odrow"><small>Останній одометр${ho&&ho.d!==cur?' (від '+ho.d+')':''}</small>${ho?drum(ho.v,{dec:0,min:6,unit:'км'}):'<b>ще немає</b>'}</div>`;
+  h+=`<div class="odrow"><small>Останній одометр${ho&&ho.d!==cur?' (від '+ho.d+')':''}</small>${ho?drum(ho.v,{dec:0,min:6,unit:'км'}):'<b>ще немає</b>'}</div>`+toPill(n);
   h+=`<div class="modes">`+MODES.map((m,i)=>{const a=row.o[2*i],b=row.o[2*i+1],has=a!=null&&b!=null;
     return `<button class="mode${i===mode?' on':''}${has?' has':''}" data-m="${i}">${ICON[i]} ${m}<small>${has?fmt(b-a)+' км':'—'}</small></button>`}).join('')+`</div>`;
   const a0=row.o[2*mode],b0=row.o[2*mode+1];
@@ -407,7 +407,7 @@ async function addDates(n){await send([{type:'dates',n}]);if($('#st').className=
 const go=async d=>{const i=dates.indexOf(cur)+d;if(i>=0&&i<dates.length){cur=dates[i];$('#dt').value=cur;render()}
   else if(i>=dates.length&&adm()&&confirm('Це остання дата. Додати ще 30 днів?')){const last=dates[dates.length-1];await addDates(30);const j=dates.indexOf(last)+1;if(j>0&&j<dates.length){cur=dates[j];$('#dt').value=cur;render()}}};
 $('#p').onclick=()=>go(-1);$('#n').onclick=()=>go(1);$('#r').onclick=load;
-$('#dt').onchange=async e=>{if(e.target.value==='+'){$('#dt').value=cur;const n=parseInt(prompt('На скільки днів додати нові дати?','30'),10);if(n>0)await addDates(Math.min(n,366));return}cur=e.target.value;render()};
+$('#dt').onchange=async e=>{if(e.target.value==='+'){$('#dt').value=cur;const q=(prompt('Додати дні.\nВперед — впишіть кількість днів (напр. 30).\nРаніше — впишіть дату, з якої почати (дд.мм.рррр).','30')||'').trim();if(/^\d\d\.\d\d\.\d{4}$/.test(q)){await send([{type:'datesback',from:q}]);if($('#st').className==='err')alert($('#st').textContent)}else{const n=parseInt(q,10);if(n>0)await addDates(Math.min(n,366))}return}cur=e.target.value;render()};
 document.addEventListener('change',e=>{if(e.target.id!=='nlc'||!$('#lmk'))return;const c=e.target.value,P=letsOf(c)[0]||{},set=(k,v)=>{const el=$('#nl'+k);if(el)el.value=v||''};
   set('mk',P.mk||c);set('pl',(S.plates||{})[c]||P.pl);if(P.n){set('dr',P.dr);set('st',P.st);set('rt',P.rt);set('gr',P.gr);set('cg',P.cg)}});
 $('#sv').onclick=()=>{URL_=$('#url').value.trim();ls('url',URL_);$('#set').style.display='none';load()};
@@ -773,8 +773,10 @@ saveSeg=function(c){if(!c){const a=parse($('#oa').value),b=parse($('#ob').value)
 const sn=saveNum;
 saveNum=function(id,t){if(t==='fuel'){const v=parse($(id).value),tk=tankOf(sel);if(tk&&v>tk&&warn('f'+v,'Заправка ('+v+' л) більша за бак ('+tk+' л).'))return}sn(id,t)};
 const oh=openHist,dh=drawHist;
-openHist=function(){oh();$('#hs').insertAdjacentHTML('beforeend','<option value="rep">Звіт за місяць</option>'+(adm()?'<option value="log">Журнал змін</option>':''));$('#hs').style.display=''};
-drawHist=function(){const v=$('#hs').value;if(v!=='rep'&&v!=='log')return dh();
+openHist=function(){oh();$('#hs').insertAdjacentHTML('beforeend','<option value="rep">Звіт за місяць</option><option value="tor">ТО</option>'+(adm()?'<option value="log">Журнал змін</option>':''));$('#hs').style.display=''};
+drawHist=function(){const v=$('#hs').value;if(v==='tor'){const L=S.cars.concat(gok()?[GEN_TO]:[]),R=[];L.forEach(c=>toKinds(c).forEach(x=>R.push([c,x])));
+  $('#hbody').innerHTML=R.length?'<table class="h"><thead><tr><th>Авто</th><th>Вид ТО</th><th>Останнє</th><th>Наступне</th><th>Стан</th></tr></thead><tbody>'+R.map(([c,x])=>'<tr><td>'+esc(c)+'</td><td>'+esc(x.k)+'</td><td>'+(x.L?x.L.d+(x.L.o!=null?'<br>'+fmt(x.L.o)+' '+x.u:''):'—')+'</td><td>'+(x.nd||'')+(x.nk!=null?'<br>'+fmt(x.nk)+' '+x.u:'')+'</td><td>'+TOI[x.st]+' '+esc(toTxt(x))+'</td></tr>').join('')+'</tbody></table>':'<p class="sm">Види ТО ще не задані</p>';$('#hsum').textContent='Стан ТО на сьогодні';return}
+ if(v!=='rep'&&v!=='log')return dh();
  if(v==='log'){const L=jp('log','[]');$('#hbody').innerHTML=L.length?'<table class="h"><thead><tr><th>Час</th><th>Хто</th><th>Що</th></tr></thead><tbody>'+L.map(x=>`<tr><td>${esc(x.t)}</td><td>${esc(x.u)}</td><td>${esc((x.c?x.c+': ':'')+x.x)}</td></tr>`).join('')+'</tbody></table>':'<p class="sm">Змін поки немає</p>';$('#hsum').textContent='Останні зміни на цьому телефоні';return}
  const m=cur.slice(3),R=S.cars.map(n=>{const rs=(S.data[n]||[]).filter(x=>x.d.slice(3)===m),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),l=[...rs].reverse().find(x=>x.l!=null);return[n,sm(x=>x.km),sm(x=>x.s),sm(x=>x.f),l?l.l:null]});
  $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>Пробіг, км</th><th>Витрачено, л</th><th>Заправл., л</th><th>Залишок, л</th></tr></thead><tbody>'+R.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+fmt(r[1])+'</td><td>'+fmt(r[2])+'</td><td>'+fmt(r[3])+'</td><td class="z">'+fmt(r[4])+'</td></tr>').join('')+'</tbody></table><button id="repcsv" class="sec" style="margin-top:10px">Зберегти в Excel (CSV)</button>';
@@ -1008,7 +1010,7 @@ function drawCm(){if($('#cmg').style.display==='block')drawSet()}
 function drawSet(){
   const v=SV.v,B=$('#cmb'),pls=S.plates||{},lg=DEMO?CLg():(S.logos||{}),th=ls('theme')||'auto',I=(id,x)=>`<button class="ir" ${id}>${x}</button>`;
   $('#sback').style.display=v==='root'?'none':'';
-  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',cfg:'Дані для листів',users:'Користувачі',uedit:'Користувач'})[v]||'Налаштування';
+  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',cfg:'Дані для листів',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
   let h='<div class="sw">';
   if(v==='root'){
     const nm=(S.user||'Користувач').replace(/\s*\(.*$/,'')||'Користувач';
@@ -1020,6 +1022,7 @@ function drawSet(){
       if(S.users&&S.users.length)h+=`<div class="gh">Користувачі</div><div class="ig"><button class="ir" data-sgo="users"><span class="rt">Користувачі та доступи<small>${S.users.length} облікових записів</small></span><span class="chev">›</span></button></div>`;
       h+=`<div class="gh">Листи</div><div class="ig"><button class="ir" data-sgo="cfg"><span class="rt">Дані для листів<small>Частина, підписи, посади</small></span><span class="chev">›</span></button></div>`;
     }
+    h+=`<div class="gh">Обслуговування</div><div class="ig"><button class="ir" data-sgo="to"><span class="rt">🔧 ТО<small>Останнє й наступне ТО авто та генератора</small></span><span class="chev">›</span></button></div>`;
     h+=`<div class="gh">Підключення</div><div class="ig"><button class="ir" data-sgo="conn"><span class="rt">Посилання на скрипт<small>${DEMO?'демо-режим':(URL_?'підключено':'не вказано')}</small></span><span class="chev">›</span></button><button class="ir acc" data-sgo="ref"><span class="rt">Оновити дані з таблиці</span></button></div>`;
     if(DEMO)h+=`<div class="gh">Демо</div><div class="ig"><button class="ir" data-sgo="demo"><span class="rt">Режим: ${window.DEMO_DRV?'водій':'адміністратор'}<small>Натисніть, щоб перемкнути</small></span></button></div>`;
     h+=`<div class="gh"></div><div class="ig"><button class="ir dng" id="slogout"><span class="rt">Вийти</span></button></div>`;
@@ -1049,6 +1052,7 @@ function drawSet(){
       `<label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="cfh" type="checkbox" style="width:auto;margin:0"${String(F.hand||'')==='1'?' checked':''}> Рукописний шрифт у бланку</label>`+
       `<div class="sm">Ці дані підставляються в усі листи. Змінюйте, якщо вони змінились.</div><div class="btns"><button id="scfg">Зберегти</button></div></div>`;
   }
+  if(/^to[ckl]?$/.test(v))h+=toView(v);
   B.innerHTML=h+'</div>';
   if(v==='car')normUpd('e');if(v==='add')normUpd('n');
 }
@@ -1058,7 +1062,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='scx'){$('#set').style.display='none';return}
   if(!S)return;
   const top=()=>{$('#cmg').scrollTop=0},root=()=>{SV={v:'root',i:0}};
-  if(t.id==='sback'){if(SV.v==='uedit')SV={v:'users',i:0};else root();drawSet();top()}
+  if(t.id==='sback'){if(SV.v==='uedit')SV={v:'users',i:0};else if(SV.v==='toc')SV={v:'to',i:0};else if(SV.v==='tok'||SV.v==='tol')SV={v:'toc',i:0};else root();drawSet();top()}
   else if(d.theme!==undefined){applyTheme(d.theme);drawSet()}
   else if(d.sedit!==undefined){SV={v:'car',i:+d.sedit};drawSet();top()}
   else if(d.sgo!==undefined){const g=d.sgo;
@@ -1161,4 +1165,45 @@ document.addEventListener('click',async e=>{
 });
 
 load();
+
+// ---- ТО: види, журнал, статуси ----
+let TOC='';const GEN_TO='Генератор',TOI=['⚪','🟢','🟡','🔴'],dms=d=>Date.UTC(+d.slice(6),+d.slice(3,5)-1,+d.slice(0,2));
+function todayS(){const t=new Date();return String(t.getDate()).padStart(2,'0')+'.'+String(t.getMonth()+1).padStart(2,'0')+'.'+t.getFullYear()}
+function toNow(c){if(c===GEN_TO)return{v:(S.gen||[]).reduce((a,x)=>a+(+x.h||0),0),u:'мотогод.'};const o=lastOdo(c);return{v:o?o.v:null,u:'км'}}
+function toKinds(c){const T=S.to||{kinds:[],log:[]},now=toNow(c),td=todayS();
+  return T.kinds.filter(x=>x.c===c).map(x=>{const L=T.log.filter(y=>y.c===c&&y.k===x.k).sort((a,b)=>key(b.d)-key(a.d)||((b.o||0)-(a.o||0)))[0]||null;let nk=null,nd=null,rk=null,rd=null,st=0;
+    if(L){if(x.ik&&L.o!=null){nk=L.o+x.ik;if(now.v!=null)rk=Math.round((nk-now.v)*10)/10}if(x.id){nd=add(L.d,x.id);rd=Math.round((dms(nd)-dms(td))/864e5)}
+      st=((rk!=null&&rk<=0)||(rd!=null&&rd<=0))?3:((rk!=null&&x.wk!=null&&rk<=x.wk)||(rd!=null&&x.wd!=null&&rd<=x.wd))?2:1}
+    return Object.assign({},x,{L,nk,nd,rk,rd,st,u:now.u})})}
+function toTxt(x){if(!x.L)return 'немає записів ТО';const p=[];if(x.rk!=null)p.push(x.rk<=0?'прострочено на '+fmt(-x.rk)+' '+x.u:'через '+fmt(x.rk)+' '+x.u);if(x.rd!=null)p.push(x.rd<=0?'прострочено на '+(-x.rd)+' дн.':'через '+x.rd+' дн.');return p.join(' або ')||'інтервал не задано'}
+function toWorst(c){const K=toKinds(c);if(!K.length)return null;return K.slice().sort((a,b)=>b.st-a.st||((a.rd==null?1e9:a.rd)-(b.rd==null?1e9:b.rd)))[0]}
+function toPill(c){const w=toWorst(c);if(!w)return '';return `<button class="sec" data-toc="${esc(c)}" style="width:100%;margin:8px 0 0;padding:8px 10px;text-align:left;font-size:14px">🔧 ${TOI[w.st]} ТО: ${esc(w.k)} — ${esc(toTxt(w))}</button>`}
+function toView(v){const isA=adm();
+  if(v==='to'){const L=S.cars.concat(gok()?[GEN_TO]:[]);return '<div class="ig">'+L.map(c=>{const w=toWorst(c);return `<button class="ir" data-tocar="${esc(c)}"><span class="rt">${w?TOI[w.st]+' ':''}${esc(c)}<small>${w?esc(w.k+' — '+toTxt(w)):'види ТО не задані'}</small></span><span class="chev">›</span></button>`}).join('')+'</div><div class="foot">🟢 до ТО далеко · 🟡 скоро · 🔴 прострочено · ⚪ немає записів</div>'}
+  const c=TOC,K=toKinds(c),now=toNow(c);
+  if(v==='toc'){let h=`<div class="sm" style="margin:4px 4px 8px">Зараз: ${now.v!=null?fmt(now.v)+' '+now.u:'немає даних'}</div>`;
+    h+=K.length?K.map(x=>`<div class="card" style="margin-bottom:10px"><b>${TOI[x.st]} ${esc(x.k)}</b><div class="sm">Останнє: ${x.L?x.L.d+(x.L.o!=null?' · '+fmt(x.L.o)+' '+x.u:''):'—'}</div><div class="sm">Наступне: ${x.nd||''}${x.nd&&x.nk!=null?' або ':''}${x.nk!=null?fmt(x.nk)+' '+x.u:''}${!x.nd&&x.nk==null?'—':''}</div><div class="sm"><b>${esc(toTxt(x))}</b></div></div>`).join(''):'<div class="sm" style="margin:8px 4px">Види ТО ще не задані.</div>';
+    if(isA)h+=`<div class="ig"><button class="ir acc" data-sgo="tol"><span class="rt">＋ Записати ТО</span></button><button class="ir" data-sgo="tok"><span class="rt">✏️ Змінити види ТО</span><span class="chev">›</span></button></div>`;
+    const H=((S.to||{}).log||[]).filter(y=>y.c===c).sort((a,b)=>key(b.d)-key(a.d));
+    if(H.length)h+=`<div class="gh">Історія ТО</div><div class="card" style="overflow-x:auto;padding:8px"><table class="h"><thead><tr><th>Дата</th><th>Вид</th><th>${now.u}</th><th>Примітка</th>${isA?'<th></th>':''}</tr></thead><tbody>`+H.map(y=>`<tr><td>${y.d}</td><td>${esc(y.k)}</td><td>${y.o!=null?fmt(y.o):''}</td><td>${esc(y.n)}</td>${isA?`<td><button class="sec" data-told="${y.r}" style="padding:4px 8px">🗑</button></td>`:''}</tr>`).join('')+'</tbody></table></div>';
+    return h}
+  if(v==='tok'){if(!isA)return '';const u=now.u,row=x=>`<div class="card" style="margin-bottom:10px"><label style="margin-top:0">Вид ТО</label><input id="tk_k_${x.r||0}" value="${esc(x.k||'')}" placeholder="напр. Заміна масла"><div class="two"><div><label>Кожні, ${u}</label><input id="tk_ik_${x.r||0}" inputmode="decimal" value="${num(x.ik)}"></div><div><label>Кожні, днів</label><input id="tk_id_${x.r||0}" inputmode="numeric" value="${num(x.id)}"></div></div><div class="two"><div><label>Попередити за, ${u}</label><input id="tk_wk_${x.r||0}" inputmode="decimal" value="${num(x.wk)}"></div><div><label>Попередити за, днів</label><input id="tk_wd_${x.r||0}" inputmode="numeric" value="${num(x.wd)}"></div></div><div class="btns"><button data-toks="${x.r||0}">${x.r?'Зберегти':'＋ Додати вид'}</button>${x.r?`<button class="red" data-tokd="${x.r}">Видалити</button>`:''}</div></div>`;
+    return K.map(row).join('')+'<div class="gh">Новий вид ТО</div>'+row({})}
+  if(v==='tol'){if(!isA)return '';if(!K.length)return '<div class="sm" style="margin:8px 4px">Спершу додайте види ТО.</div>';
+    return `<div class="card"><label style="margin-top:0">Вид ТО</label><select id="tl_k">${K.map(x=>`<option>${esc(x.k)}</option>`).join('')}</select><label>Дата</label><input id="tl_d" value="${todayS()}" placeholder="дд.мм.рррр"><label>${c===GEN_TO?'Мотогодини':'Пробіг (одометр)'}</label><input id="tl_o" inputmode="decimal" value="${num(now.v)}"><label>Примітка</label><input id="tl_n" placeholder="що зроблено"><div class="btns"><button id="tolsave">Записати</button></div></div>`}
+  return ''}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc],[data-tocar],[data-toks],[data-tokd],[data-told],#tolsave');if(!t||!S)return;const d=t.dataset,go=v=>{SV={v,i:0};drawSet();$('#cmg').scrollTop=0};
+  if(d.toc!==undefined){e.stopPropagation();TOC=d.toc;openSet();go('toc')}
+  else if(d.tocar!==undefined){TOC=d.tocar;go('toc')}
+  else if(d.toks!==undefined){const r=+d.toks,v=k=>$('#tk_'+k+'_'+r).value.trim(),nn=k=>{const x=parse(v(k));return x==null||Number.isNaN(x)?null:x};await send([{type:'tokind',c:TOC,r:r||undefined,k:v('k'),ik:nn('ik'),id:nn('id'),wk:nn('wk'),wd:nn('wd')}]);drawSet()}
+  else if(d.tokd!==undefined){if(t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Точно?';return}await send([{type:'tokind',c:TOC,r:+d.tokd,del:1}]);drawSet()}
+  else if(d.told!==undefined){if(t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Точно?';return}await send([{type:'tolog',c:TOC,r:+d.told,del:1}]);drawSet()}
+  else if(t.id==='tolsave'){const o=parse($('#tl_o').value);await send([{type:'tolog',c:TOC,k:$('#tl_k').value,d:$('#tl_d').value.trim(),o:o==null||Number.isNaN(o)?null:o,n:$('#tl_n').value.trim()}]);if($('#st').className!=='err')go('toc');else drawSet()}});
+// ---- анекдоти ----
+(function(){const J=['— Товаришу сержанте, можна питання? — Можна. Відповідь: «Так точно».','Солдат спить — служба йде. Солдат не спить — служба все одно йде, тільки повільніше.','Найшвидше в армії поширюється не наказ, а чутка про відпустку.','«Копати від паркану і до обіду» — найточніший військовий таймер.','Старшина: «Кругле — носити, квадратне — котити. Питання є? Питань немає!»','— Чому трава зелена? — Бо старшина ще не наказав пофарбувати.','Дорожній лист без жодної помилки. Жанр — фантастика.','Пальне закінчується рівно тоді, коли до заправки «ще трішки».','Найкращий двигун — той, що завівся з першого разу при командирі.','Механік-водій: «Не стукає — значить, ти погано слухав».','ТО — єдиний день, коли машина отримує більше уваги, ніж ти.','У наряді за добу дізнаєшся, скільки насправді годин у сутках.','— Скільки треба солдатів, щоб вкрутити лампочку? — Один. І ще двоє, щоб доповісти.','Командир сказав «швидко» — значить, на вчора.','Вільний час в армії — як єдиноріг: усі чули, ніхто не бачив.','Одометр не бреше. Бреше той, хто забув його записати.'];
+ function show(){if(!S||ls('jkt')&&Date.now()-(+ls('jkt'))<4*36e5)return;const i=(+ls('jki')||0)%J.length,b=document.createElement('div');
+  b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:80;background:var(--card,#fff);color:inherit;border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:12px 40px 12px 14px;font-size:15px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.18)';
+  b.innerHTML='😄 '+esc(J[i])+'<button style="position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border:0;background:none;font-size:18px;color:inherit" aria-label="Закрити">✕</button>';
+  b.onclick=()=>{ls('jki',String(i+1));ls('jkt',String(Date.now()));b.remove()};document.body.appendChild(b)}
+ setTimeout(show,4000)})();
 </script></body></html>
