@@ -231,7 +231,14 @@ function chrome(){
   {const t=String((S&&S.cfg&&S.cfg.htxt)||(DEMO?ls('htxt'):'')||'').trim();$('#ttl').innerHTML='Автопарк'+(t?(t.length>14?'<span style="display:block;font-size:13px;font-weight:600;white-space:normal;line-height:1.2">':' <span>')+esc(t)+'</span>':'')}
 }
 let MIG=0;async function migLogos(){const lo=CLg();for(const c of S.cars){const u=lo[c];if(u&&!(S.logos||{})[c]&&u.length<=48000)await send([{type:'logo',car:c,img:u}])}}
-function adopt(d){S=d;initDates();if(!MIG&&adm()&&!DEMO){MIG=1;setTimeout(migLogos,800)}if(!sel)sel=ls('car')||'';if(sel!==GEN&&!S.cars.includes(sel))sel=S.cars[0]||'';if(sel===GEN&&!gok())sel=S.cars[0]||''}
+function GCFG(){try{return JSON.parse(ls('gcfg')||'{}')}catch(e){return{}}}
+function FCFG(){try{return JSON.parse(ls('fcfg')||'{}')}catch(e){return{}}}
+function fuelOf(c){const f=S&&S.fuels;return f?(f[c]||''):(FCFG()[c]||'')}
+function setFuelOf(c,v){const m=FCFG();if(v)m[c]=v;else delete m[c];ls('fcfg',JSON.stringify(m))}
+function genCfg(){const g=GCFG(),s=S||{};if(s.gbrand!==undefined)return{brand:s.gbrand||'',fuel:s.gfuel||'',tank:+s.gtank||0,gk:+s.gk||0};return{brand:s.gbrand||g.brand||'',fuel:s.gfuel||g.fuel||'',tank:+(s.gtank||g.tank)||0,gk:+(g.gk||s.gk)||0}}
+function genLocal(){const g=GCFG();if(!S||S.gbrand!==undefined||!g.gk||!S.gen||+g.gk===+S.gk)return;S.gk=+g.gk;let b=+S.gs||0;
+  S.gen.forEach(x=>{if(x.h!=null)x.l=Math.round(x.h*S.gk*100)/100;b+=(x.f||0)-(x.l||0);x.b=Math.round(b*100)/100})}
+function adopt(d){S=d;try{genLocal()}catch(e){}initDates();if(!MIG&&adm()&&!DEMO){MIG=1;setTimeout(migLogos,800)}if(!sel)sel=ls('car')||'';if(sel!==GEN&&!S.cars.includes(sel))sel=S.cars[0]||'';if(sel===GEN&&!gok())sel=S.cars[0]||''}
 async function load(){
   if(DEMO){URL_='demo';TOKEN='demo'}
   if(!URL_){showLogin('Оберіть: «Новий користувач», «Підключення до таблиці» або «Демо»');return}
@@ -290,7 +297,7 @@ function tankPanel(n,row){
 let LASTK='',LASTF='';
 function carHtml(){
   const n=sel,k=S.cars.indexOf(n),row=rowOf(n);
-  let h=`<div class="card carhead"><div class="lg">${logo(n,k)}</div><div class="nm"><h3>${esc(n)}</h3><small>${cur}</small></div>${(S.plates||{})[n]?`<span class="plate"><i>UA</i><b>${esc(S.plates[n])}</b></span>`:''}</div>`;
+  let h=`<div class="card carhead"><div class="lg">${logo(n,k)}</div><div class="nm"><h3>${esc(n)}</h3><small>${cur}${fuelOf(n)?' · '+esc(fuelOf(n)):''}</small></div>${(S.plates||{})[n]?`<span class="plate"><i>UA</i><b>${esc(S.plates[n])}</b></span>`:''}</div>`;
   if(!row)return h+'<div class="card"><div class="sm">Для цієї дати немає рядка в таблиці</div></div>';
   h+=tankPanel(n,row);
   const ho=lastOdo(n),bal=lastBal(n);
@@ -327,7 +334,7 @@ function preview(){
 function genHtml(){
   const g=S.gen.find(x=>x.d===cur)||{},pr=[...S.gen].reverse().find(x=>key(x.d)<=key(cur)),bal=pr?pr.b:(S.gs||0);
   return `<div class="card gen"><img class="logo" src="${LOGOS.gen}" alt="Генератор"><h3>Генератор · ${cur}</h3>
-  <div class="sm">Залишок у баку</div><div style="font-size:30px;font-weight:700;margin:2px 0 8px">${fmt(bal)} л</div>
+  ${(()=>{const G=genCfg(),a=[G.brand,G.fuel,G.tank?'бак '+r2(G.tank)+' л':'',G.gk?r2(G.gk)+' л/год':''].filter(Boolean);return a.length?'<div class="sm" style="margin:0 0 8px">'+esc(a.join(' · '))+'</div>':''})()}<div class="sm">Залишок у баку</div><div style="font-size:30px;font-weight:700;margin:2px 0 8px">${fmt(bal)} л</div>
   <label>Години роботи за день</label><input id="gh" inputmode="decimal" value="${num(g.h)}" placeholder="напр. 3"><div class="sm" id="ghp"></div>
   <div class="btns"><button id="ghs">Зберегти години</button><button class="sec" id="gfo">⛽ Заправити</button></div>
   <div id="gfb" style="display:none;margin-top:8px"><label>Скільки літрів заправлено</label><input id="gf" inputmode="decimal" placeholder="напр. 20"><div class="btns"><button id="gfs">Підтвердити заправку</button></div></div>
@@ -375,7 +382,7 @@ document.addEventListener('click',e=>{
   if(t.id==='gfo'){const b=$('#gfb');b.style.display=b.style.display==='none'?'':'none';return}
   if(t.id==='gsts'){const v=parse($('#gst').value);if(v==null||Number.isNaN(v))return status('Некоректне число',1);send([{type:'gstart',v}]);return}
   if(t.id==='ghs'){const hh=parse($('#gh').value);if(Number.isNaN(hh))return status('Некоректне число',1);send([{type:'gen',d:cur,h:hh}]);return}
-  if(t.id==='gfs'){const f=parse($('#gf').value);if(f==null||Number.isNaN(f)||f<=0)return status('Впишіть, скільки літрів заправлено',1);const g=S.gen.find(x=>x.d===cur);send([{type:'gen',d:cur,f:Math.round(((g&&g.f||0)+f)*100)/100}]);return}
+  if(t.id==='gfs'){const f=parse($('#gf').value);if(f==null||Number.isNaN(f)||f<=0)return status('Впишіть, скільки літрів заправлено',1);const g=S.gen.find(x=>x.d===cur);{const G0=genCfg(),pr0=[...S.gen].reverse().find(x=>key(x.d)<=key(cur)),b0=pr0?pr0.b:(S.gs||0);if(G0.tank&&b0+f>G0.tank&&warn('gf'+f,'Після заправки буде '+fmt(b0+f)+' л, а бак генератора '+fmt(G0.tank)+' л.'))return}send([{type:'gen',d:cur,f:Math.round(((g&&g.f||0)+f)*100)/100}]);return}
   if(t.id==='sseg')saveAll(t);
   else if(t.id==='sdy')saveDay();else if(t.id==='lpdf')sharePdf();else if(t.id==='lprn')window.print();else if(t.id==='lmk')saveLet(false);else if(t.id==='lsv')saveLet(true);else if(t.id==='lcn'){EDIT=false;drawLet()}else if(t.id==='ledit'){EDIT=true;drawLet();$('#let').scrollTop=0}else if(t.id==='ldel')delLet(t);else if(t.id==='sfu')saveNum('#fu','fuel');else if(t.id==='sst')saveNum('#stv','start');
 });
@@ -968,7 +975,7 @@ function fleetHtml(){
       `<span class="fr"><b${low?' class="lowt"':''}>${bal?fmt(bal.v)+' л':'—'}</b>${bal&&cap?`<small>${Math.round(pct*100)}%</small>`:''}</span><span class="chev">›</span></button>`;
   });
   if(gok()){const pr=[...S.gen].reverse().find(x=>key(x.d)<=key(cur)),gb=pr?pr.b:(S.gs||0);
-    h+=`<button class="fcell" id="fgen"><span class="fl gico">⚡</span><span class="fm"><b>Генератор</b><small>години роботи й пальне</small></span><span class="fr"><b>${fmt(gb)} л</b></span><span class="chev">›</span></button>`}
+    h+=`<button class="fcell" id="fgen"><span class="fl gico">⚡</span><span class="fm"><b>Генератор</b><small>${genCfg().brand?esc(genCfg().brand):'години роботи й пальне'}</small></span><span class="fr"><b>${fmt(gb)} л</b></span><span class="chev">›</span></button>`}
   return h+`<div class="fleet">Усього пального в автопарку: ${fmt(tot)} л</div>`;
 }
 function render(){
@@ -1014,17 +1021,19 @@ function openConn(){$('#url').value=URL_||'';$('#set').style.display='block'}
 function openSet(){setTab('set');SV={v:'root',i:0};$('#cmg').style.display='block';drawSet();$('#cmg').scrollTop=0}
 function drawCm(){if($('#cmg').style.display==='block')drawSet()}
 function drawSet(){
-  const v=SV.v,B=$('#cmb'),pls=S.plates||{},lg=DEMO?CLg():(S.logos||{}),th=ls('theme')||'auto',I=(id,x)=>`<button class="ir" ${id}>${x}</button>`;
+  const v=SV.v,B=$('#cmb'),pls=S.plates||{},lg=DEMO?CLg():(S.logos||{}),th=ls('theme')||'auto',vw=ls('view')||'auto',I=(id,x)=>`<button class="ir" ${id}>${x}</button>`;
   $('#sback').style.display=v==='root'?'none':'';
-  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',cfg:'Дані для листів',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
+  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',gen:'Генератор',cfg:'Дані для листів',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
   let h='<div class="sw">';
   if(v==='root'){
     const nm=(S.user||'Користувач').replace(/\s*\(.*$/,'')||'Користувач';
     h+=`<div class="prof"><div class="av">${esc(nm.trim().charAt(0).toUpperCase()||'?')}</div><div><b>${esc(nm)}</b><small>${adm()?'Адміністратор':S.role==='viewer'?'Глядач':'Водій'}${DEMO?' · демо':''}</small></div></div>`;
-    h+=`<div class="gh">Вигляд</div><div class="ig pad"><label style="margin-top:10px">Тема</label><div class="seg">${[['auto','Авто'],['light','Світла'],['dark','Темна']].map(([k,t])=>`<button data-theme="${k}" class="${th===k?'on':''}">${t}</button>`).join('')}</div></div>`;
+    h+=`<div class="gh">Вигляд</div><div class="ig pad"><label style="margin-top:10px">Тема</label><div class="seg">${[['auto','Авто'],['light','Світла'],['dark','Темна']].map(([k,t])=>`<button data-theme="${k}" class="${th===k?'on':''}">${t}</button>`).join('')}</div><label>Режим екрана</label><div class="seg">${[['auto','Авто'],['phone','Телефон'],['pc','ПК']].map(([k,t])=>`<button data-view="${k}" class="${vw===k?'on':''}">${t}</button>`).join('')}</div><div class="sm" style="margin:6px 2px 4px">Режим ПК на телефоні потребує горизонтального положення.</div></div>`;
     if(adm()){
-      h+=`<div class="gh">Автопарк</div><div class="ig">`+S.cars.map((c,k)=>`<button class="ir" data-sedit="${k}"><span class="sl">${logo(c,k)}</span><span class="rt">${esc(c)}<small>${pls[c]?esc(pls[c])+' · ':''}${tankOf(c)?'бак '+r2(tankOf(c))+' л · ':''}норма ${r2(norm(c).base)} л/100 км</small></span><span class="chev">›</span></button>`).join('')+
+      h+=`<div class="gh">Автопарк</div><div class="ig">`+S.cars.map((c,k)=>`<button class="ir" data-sedit="${k}"><span class="sl">${logo(c,k)}</span><span class="rt">${esc(c)}<small>${pls[c]?esc(pls[c])+' · ':''}${fuelOf(c)?esc(fuelOf(c))+' · ':''}${tankOf(c)?'бак '+r2(tankOf(c))+' л · ':''}норма ${r2(norm(c).base)} л/100 км</small></span><span class="chev">›</span></button>`).join('')+
         `<button class="ir acc" data-sgo="add"><span class="rt">＋ Додати авто</span></button></div>`;
+      {const G=genCfg(),a=[G.brand,G.fuel,G.tank?'бак '+r2(G.tank)+' л':'',G.gk?'норма '+r2(G.gk)+' л/год':''].filter(Boolean);
+       h+=`<div class="gh">Генератор</div><div class="ig"><button class="ir${a.length?'':' acc'}" data-sgo="gen"><span class="sl"><span style="font-size:28px">⚡</span></span><span class="rt">${a.length?'Генератор':'＋ Додати генератор'}<small>${a.length?esc(a.join(' · ')):'марка, пальне, бак, норма витрати'}</small></span>${a.length?'<span class="chev">›</span>':''}</button></div>`}
       if(S.users&&S.users.length)h+=`<div class="gh">Користувачі</div><div class="ig"><button class="ir" data-sgo="users"><span class="rt">Користувачі та доступи<small>${S.users.length} облікових записів</small></span><span class="chev">›</span></button></div>`;
       h+=`<div class="gh">Листи</div><div class="ig"><button class="ir" data-sgo="cfg"><span class="rt">Дані для листів<small>Частина, підписи, посади</small></span><span class="chev">›</span></button></div>`;
     }
@@ -1036,11 +1045,11 @@ function drawSet(){
   }else if(v==='car'){
     const c=S.cars[SV.i];if(!c){SV={v:'root',i:0};return drawSet()}
     h+=`<div class="card carhead" style="margin-bottom:12px"><div class="lg">${logo(c,SV.i)}</div><div class="nm"><h3>${esc(c)}</h3></div></div>`+
-      `<div class="card"><label style="margin-top:0">Номерний знак</label><input id="ep" value="${esc(pls[c]||'')}"><label>Об'єм бака, л</label><input id="et" inputmode="decimal" value="${num(tankOf(c)||null)}" placeholder="напр. 80">${normBox('e',norm(c).base,norm(c).adj)}<div class="btns"><button data-ssave="${SV.i}">Зберегти</button></div></div>`+
+      `<div class="card"><label style="margin-top:0">Номерний знак</label><input id="ep" value="${esc(pls[c]||'')}"><label>Вид пального</label><input id="efu" list="fuels" value="${esc(fuelOf(c))}" placeholder="напр. Дизель"><label>Об'єм бака, л</label><input id="et" inputmode="decimal" value="${num(tankOf(c)||null)}" placeholder="напр. 80">${normBox('e',norm(c).base,norm(c).adj)}<div class="btns"><button data-ssave="${SV.i}">Зберегти</button></div></div>`+
       `<div class="gh">Логотип</div><div class="ig"><button class="ir acc" data-slogo="${SV.i}"><span class="rt">Обрати зображення…</span></button>${lg[c]?`<button class="ir" data-sreset="${SV.i}"><span class="rt">Скинути логотип</span></button>`:''}</div>`+
       `<div class="gh"></div><div class="ig"><button class="ir dng" data-sdel="${SV.i}"><span class="rt">Видалити авто</span></button></div>`;
   }else if(v==='add'){
-    h+=`<div class="card"><label style="margin-top:0">Назва (напр. Toyota Hilux)</label><input id="cn" placeholder="Toyota Hilux"><label>Початковий залишок пального, л</label><input id="cs" inputmode="decimal" value="0">${normBox('n',null,[10,-15,0])}<label>Номерний знак (необов'язково)</label><input id="cp" placeholder="AA1234BB"><label>Об'єм бака, л (необов'язково)</label><input id="nt" inputmode="decimal" placeholder="напр. 80"><label>Логотип (необов'язково)</label><input id="cf" type="file" accept="image/*"><div class="btns"><button id="cadd">Додати авто</button></div></div>`;
+    h+=`<div class="card"><label style="margin-top:0">Назва (напр. Toyota Hilux)</label><input id="cn" placeholder="Toyota Hilux"><label>Початковий залишок пального, л</label><input id="cs" inputmode="decimal" value="0">${normBox('n',null,[10,-15,0])}<label>Номерний знак (необов'язково)</label><input id="cp" placeholder="AA1234BB"><label>Вид пального (необов'язково)</label><input id="nfu" list="fuels" placeholder="напр. Бензин А-95"><label>Об'єм бака, л (необов'язково)</label><input id="nt" inputmode="decimal" placeholder="напр. 80"><label>Логотип (необов'язково)</label><input id="cf" type="file" accept="image/*"><div class="btns"><button id="cadd">Додати авто</button></div></div>`;
   }else if(v==='users'){
     const U=S.users||[],cols=[...S.cars,'Генератор'];
     h+=`<div class="sm" style="margin:4px 4px 8px">Натисніть на клітинку, щоб дати або забрати доступ. Натисніть на ім'я, щоб змінити логін, пароль чи роль.</div><div class="card" style="overflow-x:auto;padding:8px"><table class="ut"><thead><tr><th>Користувач</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`+
@@ -1058,10 +1067,27 @@ function drawSet(){
       `<label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="cfh" type="checkbox" style="width:auto;margin:0"${String(F.hand||'')==='1'?' checked':''}> Рукописний шрифт у бланку</label>`+
       `<div class="sm">Ці дані підставляються в усі листи. Змінюйте, якщо вони змінились.</div><div class="btns"><button id="scfg">Зберегти</button></div></div>`;
   }
+  else if(v==='gen'){const G=genCfg();
+    h+=`<div class="card"><label style="margin-top:0">Марка генератора</label><input id="gbr" value="${esc(G.brand)}" placeholder="напр. Honda EU30i"><label>Вид пального</label><input id="gfu" list="fuels" value="${esc(G.fuel)}" placeholder="напр. Бензин А-95"><label>Об'єм бака, л</label><input id="gtk" inputmode="decimal" value="${num(G.tank||null)}" placeholder="напр. 13"><label>Норма витрати, л на годину</label><input id="gnr" inputmode="decimal" value="${num(G.gk||null)}" placeholder="напр. 1,2"><label>Стартовий залишок, л</label><input id="gst0" inputmode="decimal" value="${num(S.gs||0)}"><div class="btns"><button id="gensave">Зберегти</button></div><div class="sm" style="margin-top:8px">Норма (л/год) перераховує витрату й залишок у звітах генератора.</div></div>`;
+  }
+  if(v==='car'||v==='add'||v==='gen')h+='<datalist id="fuels"><option value="Бензин А-95"><option value="Бензин А-92"><option value="Дизель"><option value="Газ (LPG)"><option value="Газ/бензин"></datalist>';
   if(/^to[ckl]?$/.test(v))h+=toView(v);
   B.innerHTML=h+'</div>';
   if(v==='car')normUpd('e');if(v==='add')normUpd('n');
 }
+document.addEventListener('click',async e=>{
+  const vb=e.target.closest('[data-view]');
+  if(vb){ls('view',vb.dataset.view==='auto'?'':vb.dataset.view);if(window.applyView)window.applyView();drawSet();return}
+  const gb=e.target.closest('#gensave');if(!gb||!S)return;
+  const brand=$('#gbr').value.trim(),fuel=$('#gfu').value.trim(),tk=parse($('#gtk').value),gk=parse($('#gnr').value),gs=parse($('#gst0').value);
+  if(Number.isNaN(tk)||(tk!=null&&tk<0))return alert("Некоректний об'єм бака");
+  if(Number.isNaN(gk)||(gk!=null&&gk<=0))return alert('Некоректна норма витрати (число більше нуля)');
+  if(Number.isNaN(gs))return alert('Некоректний стартовий залишок');
+  const cfg={brand,fuel,tank:tk||0,gk:gk||0};ls('gcfg',JSON.stringify(cfg));SV={v:'root',i:0};
+  try{const d=await post({type:'genset',...cfg,token:TOKEN});if(d&&d.data)adopt(d)}catch(x){}
+  if(gs!=null&&gs!==(+S.gs||0))await send([{type:'gstart',v:gs}]);else{try{genLocal()}catch(x){}render()}
+  drawSet();$('#cmg').scrollTop=0;
+});
 async function toggleDemoRole(){window.DEMO_DRV=!window.DEMO_DRV;sel='';HOME='list';await load()}
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-sedit],[data-sgo],[data-theme],[data-slogo],[data-sreset],[data-sdel],[data-ssave],#sback,#scfg,#cadd,#slogout,#scx,[data-uedit],[data-uacc],[data-udel],#usave,#upv');if(!t)return;const d=t.dataset;
@@ -1077,8 +1103,8 @@ document.addEventListener('click',async e=>{
   else if(t.id==='slogout'){
     if(t.dataset.ok!=='1'){t.dataset.ok='1';t.querySelector('.rt').textContent='Точно вийти?';setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.querySelector('.rt').textContent='Вийти'}},3000);return}
     TOKEN='';ls('tok','');HOME='list';showLogin()}
-  else if(d.ssave!==undefined){const c=S.cars[+d.ssave],n=readNorm('e');if(!n)return;const tk=readTank('#et');if(tk===null)return;
-    root();await cmSend({type:'carset',car:c,rates:n.rates,base:n.base,adj:n.adj,plate:$('#ep').value.trim(),tank:tk})}
+  else if(d.ssave!==undefined){const c=S.cars[+d.ssave],n=readNorm('e');if(!n)return;const tk=readTank('#et');if(tk===null)return;const fu=(($('#efu')||{}).value||'').trim();setFuelOf(c,fu);
+    root();await cmSend({type:'carset',car:c,rates:n.rates,base:n.base,adj:n.adj,plate:$('#ep').value.trim(),tank:tk,fuel:fu})}
   else if(d.slogo!==undefined){const c=S.cars[+d.slogo],f=document.createElement('input');f.type='file';f.accept='image/*';
     f.onchange=async()=>{if(!f.files[0])return;try{await saveLogo(c,await readLogo(f.files[0]))}catch(x){alert(x.message)}};f.click()}
   else if(d.sreset!==undefined){saveLogo(S.cars[+d.sreset],'')}
@@ -1092,7 +1118,7 @@ document.addEventListener('click',async e=>{
     if(S.cars.some(x=>x.toLowerCase()===c.toLowerCase()))return alert('Авто з такою назвою вже є');
     if(Number.isNaN(st)||st==null)return alert('Впишіть початковий залишок');const n=readNorm('n');if(!n)return;const tk=readTank('#nt');if(tk===null)return;
     const fl=$('#cf').files[0];let lg='';if(fl){try{lg=await readLogo(fl)}catch(x){return alert(x.message)}}
-    root();await cmSend({type:'caradd',car:c,start:st,rates:n.rates,base:n.base,adj:n.adj,plate:$('#cp').value.trim(),tank:tk,img:lg});if(DEMO&&lg&&S.cars.includes(c)){setLogo(c,lg);drawCm()}}
+    const fu=(($('#nfu')||{}).value||'').trim();root();await cmSend({type:'caradd',car:c,start:st,rates:n.rates,base:n.base,adj:n.adj,plate:$('#cp').value.trim(),tank:tk,img:lg,fuel:fu});if(S.cars.includes(c))setFuelOf(c,fu);if(DEMO&&lg&&S.cars.includes(c)){setLogo(c,lg);drawCm()}}
   else if(d.uedit!==undefined){SV={v:'uedit',i:+d.uedit};drawSet();top()}
   else if(d.uacc!==undefined){const[i,j]=d.uacc.split('|').map(Number),u=S.users[i],gn=j===S.cars.length,c=gn?'Генератор':S.cars[j];await cmSend({type:'useracc',login:u.login,car:c,on:!(gn?u.gen:u.cl.includes(c))})}
   else if(t.id==='upv'){const p=$('#up');p.type=p.type==='password'?'text':'password'}
@@ -1216,7 +1242,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc]
 // ---- Звіти: період, звіт по пальному, PDF ----
 (function(){let HP=null;const D=/^\d\d\.\d\d\.\d{4}$/;
 function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');if(f&&D.test(f.value.trim()))HP.f=f.value.trim();if(t&&D.test(t.value.trim()))HP.t=t.value.trim();return HP}
-const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" style="width:115px" inputmode="numeric" placeholder="дд.мм.рррр"> по <input id="hpt" style="width:115px" inputmode="numeric" placeholder="дд.мм.рррр"><button id="hpdf" class="sec">📄 PDF</button></div>');
+const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" style="width:115px" inputmode="numeric" placeholder="дд.мм.рррр"> по <input id="hpt" style="width:115px" inputmode="numeric" placeholder="дд.мм.рррр"><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
   const p=per();$('#hpf').value=p.f;$('#hpt').value=p.t;drawHist()};
 function fuelRep(p,inr){const R=S.cars.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
@@ -1231,18 +1257,99 @@ const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f)
   $('#hsum').insertAdjacentHTML('afterbegin','Період: '+p.f+' — '+p.t+' · ')};
 document.addEventListener('change',e=>{if(e.target.id==='hpf'||e.target.id==='hpt')drawHist()});
 async function lib(u,g){if(window[g])return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function repPdf(){try{status('Готую PDF…');await lib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas');await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf');
-  const o=$('#hs').selectedOptions[0],tt=o?o.textContent:'Звіт',p=per(),w=document.createElement('div');
-  w.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:24px;font:13px system-ui,sans-serif';
+function repEl(){const o=$('#hs').selectedOptions[0],tt=o?o.textContent:'Звіт',w=document.createElement('div');
+  w.style.cssText='width:794px;box-sizing:border-box;background:#fff;color:#000;padding:24px;font:13px system-ui,sans-serif';
   w.innerHTML='<h2 style="margin:0 0 6px">'+esc(tt)+'</h2><div style="margin-bottom:10px">'+$('#hsum').innerHTML+'</div>'+$('#hbody').innerHTML;
   w.querySelectorAll('button').forEach(x=>x.remove());w.querySelectorAll('*').forEach(x=>{x.style.color='#000';x.style.background='transparent'});
-  w.querySelectorAll('table').forEach(x=>{x.style.borderCollapse='collapse';x.style.width='100%'});w.querySelectorAll('th,td').forEach(x=>{x.style.border='1px solid #999';x.style.padding='4px 6px';x.style.fontSize='12px'});
+  w.querySelectorAll('table').forEach(x=>{x.style.borderCollapse='collapse';x.style.width='100%'});w.querySelectorAll('th,td').forEach(x=>{x.style.border='1px solid #999';x.style.padding='4px 6px';x.style.fontSize='12px'});return{w,tt,o}}
+function repView(){const{w}=repEl(),d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);overflow:auto;padding:16px 8px 90px';
+  w.style.margin='0 auto';w.style.maxWidth='100%';w.style.boxShadow='0 6px 24px rgba(0,0,0,.35)';const b=document.createElement('button');b.textContent='Закрити';b.className='sec';b.style.cssText='position:fixed;top:12px;right:12px;z-index:91';
+  b.onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};d.appendChild(w);d.appendChild(b);document.body.appendChild(d)}
+function repPrint(){const{w,tt}=repEl(),f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.appendChild(f);
+  const dd=f.contentWindow.document;dd.open();dd.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(tt)+'</title><style>@page{size:A4;margin:12mm}body{margin:0}</style></head><body>'+w.outerHTML.replace('width:794px','width:auto')+'</body></html>');dd.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){status('Друк недоступний',1)}setTimeout(()=>f.remove(),60000)},300)}
+async function repPdf(){try{status('Готую PDF…');await lib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas');await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf');
+  const{w,tt,o}=repEl(),p=per();w.style.position='fixed';w.style.left='-10000px';w.style.top='0';
   document.body.appendChild(w);const cv=await html2canvas(w,{scale:2,backgroundColor:'#fff'});w.remove();
   const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),iw=190,pageH=277*cv.width/iw;
   for(let s=0;s<cv.height;s+=pageH){const c2=document.createElement('canvas');c2.width=cv.width;c2.height=Math.min(pageH,cv.height-s);c2.getContext('2d').drawImage(cv,0,-s);if(s)pdf.addPage();pdf.addImage(c2.toDataURL('image/jpeg',.92),'JPEG',10,10,iw,c2.height*iw/cv.width)}
   const nm=(tt+'_'+(o&&o.value==='tor'?todayS():p.f+'-'+p.t)).replace(/[\s\/\\:*?"<>|]+/g,'_')+'.pdf',bl=pdf.output('blob'),file=new File([bl],nm,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:tt});else{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;a.click()}status('PDF готовий ✓')}
  catch(e){if(e&&e.name==='AbortError')return;status('Не вдалося створити PDF',1)}}
-document.addEventListener('click',e=>{if(e.target.closest('#hpdf'))repPdf()});
+document.addEventListener('click',e=>{if(e.target.closest('#hpdf'))repPdf();else if(e.target.closest('#hview'))repView();else if(e.target.closest('#hprn'))repPrint()});
 })();
+
+// ---- ПК: гарантований фокус полів ----
+document.addEventListener('mousedown',e=>{const i=e.target.closest&&e.target.closest('input:not([type=checkbox]):not([type=radio]),select,textarea');if(!i||i.disabled||i.readOnly)return;setTimeout(()=>{if(document.activeElement!==i){try{i.focus()}catch(x){}}},0)},true);
+// ---- ПК: широкий екран, варіант 3 (меню зверху, авто смугою, 3 блоки в ряд) ----
+(function(){const mq=window.matchMedia('(min-width:1100px)'),STD='width=device-width,initial-scale=1,viewport-fit=cover';
+ const vmode=()=>ls('view')||'auto',isPC=()=>{const v=vmode();return v==='pc'?true:v==='phone'?false:mq.matches};
+ function fit(){const meta=document.querySelector('meta[name=viewport]'),forced=vmode()==='pc'&&Math.min(screen.width,screen.height)<900,por=matchMedia('(orientation:portrait)').matches;
+  let ov=document.getElementById('rotov');
+  if(!ov){ov=document.createElement('div');ov.id='rotov';ov.style.cssText='display:none;position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--txt);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px';
+   ov.innerHTML='<div style="font-size:54px">📱↻</div><b style="font-size:20px">Поверніть телефон горизонтально</b><div style="color:var(--sub);font-size:15px;max-width:300px">Режим ПК розрахований на широкий екран.</div><button id="rotgo" style="margin-top:8px">Все одно показати</button><button id="rotno" class="sec">Повернути режим телефона</button>';
+   document.body.appendChild(ov);
+   ov.addEventListener('click',e=>{if(e.target.closest('#rotgo')){window.__rotOk=1;fit()}else if(e.target.closest('#rotno')){ls('view','phone');window.applyView();if(typeof drawSet==='function'&&$('#cmg').style.display==='block')drawSet()}})}
+  const show=forced&&por&&!window.__rotOk;ov.style.display=show?'flex':'none';
+  meta.content=forced&&!show?'width=1100,viewport-fit=cover':STD;
+  if(forced){try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}}
+ function upd(){fit();document.body.classList.toggle('pc',isPC());if(S)render();setTimeout(()=>{try{navPill()}catch(e){}},50)}
+ window.applyView=()=>{window.__rotOk=0;upd()};
+ window.addEventListener('resize',fit);window.addEventListener('orientationchange',()=>setTimeout(()=>{fit();if(vmode()==='pc')upd()},200));
+ const r0=render;render=function(){if(!S||!document.body.classList.contains('pc'))return r0();
+  if(!soloCar()){if(!sel||(sel!==GEN&&S.cars.indexOf(sel)<0))sel=S.cars[0];HOME='car'}
+  r0();const m=$('#main'),solo=soloCar();
+  const fb=m.querySelector('#fback');if(fb)fb.remove();
+  let top=null;
+  if(!solo){top=document.createElement('div');top.className='pcars';top.innerHTML=fleetHtml();m.prepend(top);
+   top.querySelectorAll('.fcell').forEach(b=>{const on=b.id==='fgen'?sel===GEN:S.cars[+b.dataset.car]===sel;if(on)b.classList.add('pon')})}
+  const rest=[...m.children].filter(x=>x!==top),hd=rest.find(x=>/carhead/.test(x.className||''));
+  if(hd)hd.classList.add('pchead');
+  const body=document.createElement('div');body.className='pcbody'+(sel===GEN?' pcgen':'');
+  rest.filter(x=>x!==hd).forEach(x=>body.appendChild(x));m.appendChild(body);
+  const pn=[...body.children].find(x=>x.classList.contains('pn')&&!x.classList.contains('tpn'));
+  if(!pn){if(sel!==GEN)body.classList.add('pcna');return}
+  const kids=[...pn.children],mi=kids.findIndex(k=>k.classList.contains('modes')),
+   hi=kids.findIndex(k=>k.tagName==='H4'&&/^Витрата/.test(k.textContent.trim()));
+  if(mi>=0){const A=document.createElement('div');A.className='card pn pcA';
+   kids.slice(0,mi+1).forEach(k=>A.appendChild(k));body.insertBefore(A,pn)}
+  if(hi>=0){const C=document.createElement('div');C.className='card pcsum';
+   kids.slice(hi).forEach(k=>C.appendChild(k));body.appendChild(C)}
+  let md='';try{md=MODES[mode]+(TRIP?' · поїздка 2':'')}catch(e){}
+  pn.classList.add('pcB');
+  pn.insertAdjacentHTML('afterbegin','<div class="ph"><span>📝 Запис поїздки</span><span class="pk"><b>'+md+'</b></span></div>')};
+ if(mq.addEventListener)mq.addEventListener('change',upd);else mq.addListener(upd);
+ const st=document.createElement('style');st.textContent=`
+body.pc header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-left:28px;padding-right:28px}
+body.pc header .top{margin:0;max-width:none;flex:none}
+body.pc header .hh{flex:none;max-width:190px}
+body.pc #bar2{margin:0;width:280px;max-width:none;flex:none}
+body.pc #nav{top:calc(env(safe-area-inset-top) + 8px);bottom:auto;height:40px;width:460px;border-radius:24px;padding:4px}
+body.pc #nav button{flex-direction:row;gap:7px;font-size:14px;padding:0 12px}
+body.pc #nav svg{width:19px;height:19px}
+body.pc #navpill{top:4px;bottom:4px}
+body.pc #main{max-width:1500px;padding:14px 28px 40px}
+body.pc .pcars{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+body.pc .pcars .gh{display:none}
+body.pc .pcars .fcell{margin:0;height:100%;padding:10px 12px;gap:10px;font-size:15px;cursor:pointer}
+body.pc .pcars .fl{width:40px}
+body.pc .pcars .fl .logo,body.pc .pcars .fl svg{height:28px;width:40px;max-width:40px}
+body.pc .pcars .fl.gico{font-size:24px}
+body.pc .pcars .fm b,body.pc .pcars .fr b{font-size:15px}
+body.pc .pcars .fm small{font-size:12px}
+body.pc .pcars .chev{display:none}
+body.pc .pcars .fleet{margin:0;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--accT);color:var(--acc);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:600}
+body.pc .pcars .fcell.pon{outline:2px solid var(--acc);outline-offset:-2px}
+body.pc .pchead{margin:0 0 12px}
+body.pc .pcbody{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.25fr);gap:12px;align-items:start}
+body.pc .pcbody>*{margin:0;min-width:0;box-sizing:border-box}
+body.pc .pcbody.pcgen{grid-template-columns:minmax(0,520px)}
+body.pc .pcbody.pcna{grid-template-columns:minmax(0,1fr)}
+body.pc .pcbody .pcsum{grid-column:1/-1;display:flex;align-items:center;gap:24px;padding:12px 16px}
+body.pc .pcsum h4{margin:0;white-space:nowrap}
+body.pc .pcsum table{flex:1;border-collapse:collapse}
+body.pc .pcsum tbody{display:flex;gap:28px}
+body.pc .pcsum tr{display:flex;flex:1;justify-content:space-between;gap:12px}
+body.pc #hbody,body.pc #hsum,body.pc #hper{max-width:1400px;margin-left:auto;margin-right:auto}
+`;document.head.appendChild(st);upd()})();
 </script></body></html>
