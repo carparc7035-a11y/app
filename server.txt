@@ -246,7 +246,7 @@ function write_(b,u){
 // ---------- PDF із шаблону бланка (аркуші «Бланк1» і «Бланк2») ----------
 // Одноразово: замінює формули в колонці «Витрачено» журналів генераторів на числа (запустити вручну в редакторі)
 function fixGenFormulas_(){const ss=SpreadsheetApp.getActive();let n=0;gens_().forEach(g=>{const s=ss.getSheetByName(g.sheet);if(!s)return;const m=s.getLastRow()-1;if(m<1)return;const gk=+s.getRange(2,7).getValue()||1,v=s.getRange(2,1,m,3).getValues(),o=v.map(r=>[r[0]&&typeof r[2]==='number'?Math.round(r[2]*gk*100)/100:'']);s.getRange(2,4,m,1).setValues(o);n+=m});return 'оновлено рядків: '+n}
-function authorize_(){DriveApp.getRootFolder();UrlFetchApp.fetch('https://www.google.com');SpreadsheetApp.getActive();return 'ok'}
+function authorize_(){DriveApp.getRootFolder();UrlFetchApp.fetch('https://www.google.com');SpreadsheetApp.getActive();ScriptApp.getProjectTriggers();return 'ok'}
 const fc_=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
 const sh2_=d=>d.slice(0,6)+d.slice(8);
 // ===== Заповнення бланка (єдина логіка для додатка й сервера) =====
@@ -350,6 +350,7 @@ function handle_(b){
   migrate_();
   if(b.type==='read')return state_(u,b.token);
   if(b.type==='pdf')return pdf_(u,b);
+  if(b.type==='tg')return tg_(u,b);
   const lock=LockService.getScriptLock();lock.waitLock(25000);
   try{write_(b,u);SpreadsheetApp.flush();return state_(u,b.token)}finally{lock.releaseLock()}
 }
@@ -660,3 +661,71 @@ TlqKXT6bixfkAAAA0gEAAA8AAAAAAAAAAAAAAIABhUEAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAI
 AAAaAAAAAAAAAAAAAACAAZZCAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAIAE5ail1upyS8HgEAAFcEAAAT
 AAAAAAAAAAAAAACAAYJDAABbQ29udGVudF9UeXBlc10ueG1sUEsFBgAAAAAKAAoAhAIAANFEAAAAAA==
 `;
+
+// ---------- Telegram: щоденне сповіщення про залишки пального ----------
+// Токен бота — у «Властивостях скрипта» (TG_TOKEN), налаштування — TG_CFG. У таблицю й у додаток токен не потрапляє.
+const TGP=PropertiesService.getScriptProperties();
+const tgTok_=()=>TGP.getProperty('TG_TOKEN')||'';
+function tgCfg_(){let c={};try{c=JSON.parse(TGP.getProperty('TG_CFG')||'{}')}catch(e){}
+  return{on:!!c.on,hour:c.hour==null?7:+c.hour,chats:c.chats||[],known:c.known||[],bot:c.bot||'',last:c.last||''}}
+const tgSave_=c=>TGP.setProperty('TG_CFG',JSON.stringify(c));
+const tgF_=n=>(Math.round(n*10)/10).toFixed(1).replace('.',',');
+function tgApi_(m,p){const t=tgTok_();if(!t)throw new Error('Спочатку вкажіть токен бота');
+  const r=UrlFetchApp.fetch('https://api.telegram.org/bot'+t+'/'+m,{method:'post',contentType:'application/json',payload:JSON.stringify(p||{}),muteHttpExceptions:true});
+  let j;try{j=JSON.parse(r.getContentText())}catch(e){throw new Error('Telegram: некоректна відповідь')}
+  if(!j.ok)throw new Error('Telegram: '+(j.description||r.getResponseCode()));return j.result}
+
+// текст сповіщення: залишок на ранок сьогодні (= на кінець вчорашнього дня); «мало» — менше 30 л (і авто, і генератори)
+function tgText_(){
+  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),yd=add_(today,-1),yk=key_(yd),sh=d=>d.slice(0,5);
+  const L=['🚛 АВТОПАРК МР','━━━━━━━━━━━━━━','⛽️ Залишок пального','на ранок '+sh(today),'━━━━━━━━━━━━━━','','🚗 Автомобілі'];
+  const foot=(u,f,t)=>['','📉 Використано за '+sh(yd)+': '+tgF_(u)+' л','⛽️ Заправлено за '+sh(yd)+': '+tgF_(f)+' л','📊 Залишок разом: '+tgF_(t)+' л'];
+  let u=0,f=0,t=0;const cs=cars_(),A=acc_(cs);
+  cs.forEach(c=>{
+    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d));let bal=c.st;
+    rs.forEach((x,i)=>{if(key_(x.d)>yk)return;
+      const s=[0,1,2].reduce((a,m)=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return a+(q==null?0:q*c.rates[m]/100)},0);
+      if(i)bal=bal-s+(x.f||0);
+      if(x.d===yd){u+=s;f+=x.f||0}});
+    const low=bal<30;t+=bal; // мало = менше 30 л
+    L.push((low?'🔴 ':'🟢 ')+c.c+' · '+tgF_(bal)+' л');if(low)L.push('⚠️ мало пального')});
+  foot(u,f,t).forEach(x=>L.push(x));
+  const gs=gens_();
+  if(gs.length){let gu=0,gf=0,gt=0;L.push('','━━━━━━━━━━━━━━','⚡️ Генератори');
+    gs.forEach(g=>{let bal=g.st;
+      gen_(g).forEach(x=>{if(key_(x.d)<=yk)bal=x.b;if(x.d===yd){gu+=x.l||0;gf+=x.f||0}});
+      const low=bal<30;gt+=bal;
+      L.push((low?'🔴 ':'🟢 ')+g.name+' · '+tgF_(bal)+' л');if(low)L.push('⚠️ мало пального')});
+    foot(gu,gf,gt).forEach(x=>L.push(x))}
+  return L.join('\n')}
+
+function tgSend_(text,chats){let ok=0,fail=0,err='';
+  chats.forEach(id=>{try{tgApi_('sendMessage',{chat_id:id,text:text});ok++}catch(e){fail++;err=String(e.message||e)}});
+  return{ok,fail,err}}
+
+// викликається тригером щодня о вибраній годині
+function tgTick(){const c=tgCfg_();if(!c.on||!c.chats.length)return;
+  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy');if(c.last===today)return;
+  tgSend_(tgText_(),c.chats);c.last=today;tgSave_(c)}
+
+function tgTrig_(c){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='tgTick')ScriptApp.deleteTrigger(t)});
+  if(c.on)ScriptApp.newTrigger('tgTick').timeBased().atHour(c.hour).everyDays(1).inTimezone(TZ).create()}
+
+// дії з додатка (лише адмін)
+function tg_(u,b){
+  if(u.role!=='admin')return{error:'forbidden'};
+  let c=tgCfg_(),msg='';const a=b.a;
+  if(a==='token'){const t=String(b.tok||'').trim();if(!/^\d+:[\w-]{20,}$/.test(t))throw new Error('Невірний формат токена');
+    TGP.setProperty('TG_TOKEN',t);try{c.bot=tgApi_('getMe').username||''}catch(e){TGP.deleteProperty('TG_TOKEN');throw e}tgSave_(c)}
+  else if(a==='find'){const up=tgApi_('getUpdates',{limit:100}),have={};c.known.forEach(k=>have[k.id]=1);
+    up.forEach(x=>{const m=x.message||x.my_chat_member||x.channel_post,ch=m&&m.chat;if(!ch)return;const id=String(ch.id);
+      if(!have[id]){have[id]=1;c.known.push({id,name:ch.title||[ch.first_name,ch.last_name].filter(Boolean).join(' ')||ch.username||id})}});
+    tgSave_(c);msg='Знайдено: '+c.known.length}
+  else if(a==='save'){if(b.on&&!tgTok_())throw new Error('Спочатку вкажіть токен бота');
+    const kn={};c.known.forEach(k=>kn[k.id]=1);
+    c.on=!!b.on;c.hour=Math.max(0,Math.min(23,Math.floor(+b.hour)||0));c.chats=(b.chats||[]).map(String).filter(id=>kn[id]);
+    tgTrig_(c);tgSave_(c);msg='Збережено'}
+  else if(a==='test'){if(!c.chats.length)throw new Error('Оберіть отримувачів і збережіть');
+    const r=tgSend_(tgText_(),c.chats);msg='Надіслано: '+r.ok+(r.fail?', помилок: '+r.fail+' ('+r.err+')':'')}
+  c=tgCfg_();
+  return{msg,tg:{has:!!tgTok_(),bot:c.bot,on:c.on,hour:c.hour,chats:c.chats,known:c.known}}}

@@ -1059,10 +1059,36 @@ const unitNow=()=>(S&&S.cfg&&S.cfg.unit)||(DEMO?ls('unit'):'')||'';
 function openConn(){$('#url').value=URL_||'';$('#set').style.display='block'}
 function openSet(){setTab('set');SV={v:'root',i:0};$('#cmg').style.display='block';drawSet();$('#cmg').scrollTop=0}
 function drawCm(){if($('#cmg').style.display==='block')drawSet()}
+
+// ---------- Telegram-сповіщення (налаштування, лише адмін) ----------
+let TG=null,TGEDIT=0;
+async function tgCall(o,keep){const r=await post({type:'tg',token:S.token,...o});if(r.error)throw new Error(r.error==='forbidden'?'Лише для адміністратора':r.error);TG=r.tg;if(keep)Object.assign(TG,keep);return r}
+function tgCollect(){if(!TG||!$('#tghour'))return null;const k={on:$('#tgon').checked,hour:+$('#tghour').value,chats:[...document.querySelectorAll('[data-tgc]:checked')].map(x=>x.dataset.tgc)};Object.assign(TG,k);return k}
+function tgHtml(){
+  if(DEMO)return '<div class="card">У демо-режимі недоступно.</div>';
+  if(!TG){tgCall({a:'get'}).then(()=>{if(SV.v==='tg')drawSet()}).catch(e=>status(e.message));return '<div class="sm" style="margin:8px">Завантаження…</div>'}
+  let h='';
+  if(!TG.has||TGEDIT)h+=`<div class="card"><label style="margin-top:0">Токен бота (від @BotFather)</label><input id="tgtok" type="password" autocomplete="off" placeholder="123456:ABC..."><div class="sm" style="margin:6px 2px">Токен зберігається лише на сервері й назад у додаток не повертається.</div><div class="btns"><button data-tg="token">Підключити</button></div></div>`;
+  else h+=`<div class="ig"><button class="ir" data-tg="chtok"><span class="rt">Бот: @${esc(TG.bot||'—')} ✓<small>Натисніть, щоб змінити токен</small></span><span class="chev">›</span></button></div>`;
+  if(TG.has){
+    h+=`<div class="card"><label style="margin-top:0"><input id="tgon" type="checkbox" style="width:auto;margin-right:8px"${TG.on?' checked':''}>Надсилати щоранку</label><label>Година (за Києвом)</label><select id="tghour">${Array.from({length:24},(_,i)=>`<option value="${i}"${TG.hour===i?' selected':''}>${String(i).padStart(2,'0')}:00</option>`).join('')}</select></div>`;
+    h+=`<div class="gh">Отримувачі</div><div class="card">`+(TG.known.length?TG.known.map(k=>`<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" data-tgc="${esc(k.id)}" style="width:auto"${TG.chats.includes(k.id)?' checked':''}>${esc(k.name)}</label>`).join(''):'<div class="sm">Поки нікого. Попросіть людину відкрити бота й натиснути Start (для групи — додайте бота в групу й напишіть там щось), потім натисніть «Знайти».</div>')+`<div class="btns"><button class="sec" data-tg="find">Знайти отримувачів</button></div></div>`;
+    h+=`<div class="btns" style="margin:12px 0"><button data-tg="save">Зберегти</button><button class="sec" data-tg="test">Надіслати тест</button></div>`}
+  return h}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-tg]');if(!t)return;const a=t.dataset.tg;
+  try{
+    if(a==='chtok'){TGEDIT=1;drawSet();return}
+    const k=tgCollect();let r;
+    if(a==='token'){const v=($('#tgtok')||{}).value;r=await tgCall({a:'token',tok:v});TGEDIT=0}
+    else if(a==='find')r=await tgCall({a:'find'},k);
+    else if(a==='save')r=await tgCall({a:'save',...k});
+    else if(a==='test'){await tgCall({a:'save',...k});r=await tgCall({a:'test'})}
+    status(r&&r.msg?r.msg:'Готово ✓');drawSet()
+  }catch(err){status(err.message||'Помилка')}});
 function drawSet(){
   const v=SV.v,B=$('#cmb'),pls=S.plates||{},lg=DEMO?CLg():(S.logos||{}),th=ls('theme')||'auto',vw=ls('view')||'auto',I=(id,x)=>`<button class="ir" ${id}>${x}</button>`;
   $('#sback').style.display=v==='root'?'none':'';
-  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',gen:'Генератор',genadd:'Новий генератор',cfg:'Дані для листів',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
+  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',gen:'Генератор',genadd:'Новий генератор',cfg:'Дані для листів',tg:'Telegram-сповіщення',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
   let h='<div class="sw">';
   if(v==='root'){
     const nm=(S.user||'Користувач').replace(/\s*\(.*$/,'')||'Користувач';
@@ -1075,6 +1101,7 @@ function drawSet(){
         return `<button class="ir" data-sgen="${k}"><span class="sl"><span style="font-size:28px">⚡</span></span><span class="rt">${esc(g.name)}<small>${a.length?esc(a.join(' · ')):'дані не заповнено'}</small></span><span class="chev">›</span></button>`}).join('')+
         `<button class="ir acc" data-sgo="genadd"><span class="rt">＋ Додати генератор</span></button></div>`}
       if(S.users&&S.users.length)h+=`<div class="gh">Користувачі</div><div class="ig"><button class="ir" data-sgo="users"><span class="rt">Користувачі та доступи<small>${S.users.length} облікових записів</small></span><span class="chev">›</span></button></div>`;
+      h+=`<div class="gh">Сповіщення</div><div class="ig"><button class="ir" data-sgo="tg"><span class="rt">✈️ Telegram<small>Щоденний звіт про залишки пального</small></span><span class="chev">›</span></button></div>`;
       h+=`<div class="gh">Листи</div><div class="ig"><button class="ir" data-sgo="cfg"><span class="rt">Дані для листів<small>Частина, підписи, посади</small></span><span class="chev">›</span></button></div>`;
     }
     h+=`<div class="gh">Обслуговування</div><div class="ig"><button class="ir" data-sgo="to"><span class="rt">🔧 ТО<small>Останнє й наступне ТО авто та генератора</small></span><span class="chev">›</span></button></div>`;
@@ -1099,6 +1126,7 @@ function drawSet(){
     const nu=SV.i<0,u=nu?{login:'',pass:'',role:'driver'}:(S.users[SV.i]||{login:'',pass:'',role:'driver'}),me=!nu&&u.login===S.me;
     h+=`<div class="card"><label style="margin-top:0">Логін</label><input id="ul" value="${esc(u.login)}" autocapitalize="off" autocomplete="off"${me?' disabled':''}><label>Пароль</label><div style="display:flex;gap:8px"><input id="up" type="password" value="${esc(u.pass)}" autocomplete="new-password" style="flex:1"><button class="sec" id="upv" type="button">👁</button></div><label>Роль</label><select id="ur"${me?' disabled':''}><option value="driver"${u.role==='driver'?' selected':''}>Водій</option><option value="viewer"${u.role==='viewer'?' selected':''}>Глядач (лише перегляд)</option><option value="admin"${u.role==='admin'?' selected':''}>Адміністратор</option></select>${me?'<div class="sm">Свій логін і роль змінювати не можна.</div>':''}<div class="btns"><button id="usave">${nu?'Додати':'Зберегти'}</button></div></div>`+
       (nu||me?'':`<div class="gh"></div><div class="ig"><button class="ir dng" data-udel="${SV.i}"><span class="rt">Видалити користувача</span></button></div>`);
+  }else if(v==='tg'){h+=tgHtml();
   }else if(v==='cfg'){
     const F=cfgNow();
     const sp2=s=>{const t=String(s||'').trim().split(/\s+/);if(t.length<2)return['',t[0]||''];let n=t.pop();if(t.length&&/^[А-ЯІЇЄҐA-Z]\.$/.test(t[t.length-1]))n=t.pop()+' '+n;return[t.join(' '),n]};
