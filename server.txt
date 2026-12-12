@@ -154,12 +154,16 @@ function dropCar_(k,w,car){const s=sh_(k),n=s.getLastRow()-1;if(n<1)return;const
 function write_(b,u){
   const adm=u.role==='admin',t=b.type;
   if(u.role==='viewer'&&t!=='read')throw new Error('Режим перегляду: зміни заборонені');
-  if(['seg','fuel','day'].indexOf(t)>=0){if(!canCar_(u,b.car))throw new Error('forbidden')}
+  if(['seg','fuel','day','ack'].indexOf(t)>=0){if(!canCar_(u,b.car))throw new Error('forbidden')}
   else if(t==='gen'||t==='gstart'){if(!adm&&(!u.gen||!canGen_(u,genBy_(b.g).name)))throw new Error('forbidden')}
   else if(t!=='read'&&!adm)throw new Error('forbidden');
   const A=(t==='seg'||t==='fuel')?ash_(b.car):null;
   if(t==='seg'){chkRow_(b.row,b.car);const e=+b.mode;if(!(e>=0&&e<=5&&e===Math.floor(e)))throw new Error('mode');acc15_(A);A.getRange(+b.row,e<3?3+2*e:10+2*(e-3),1,2).setValues([[blank_(b.a),blank_(b.b)]])}
   else if(t==='fuel'){chkRow_(b.row,b.car);A.getRange(+b.row,9).setValue(blank_(b.v))}
+  else if(t==='ack'){const k=String(b.k||'').trim();if(!k||k.length>300)throw new Error('ack');const SS=sh_('s'),n=SS.getLastRow()-1;let rw=0,arr=[];
+    if(n>0)SS.getRange(2,1,n,2).getValues().forEach((r,i)=>{if(String(r[0]).trim()==='ack'){rw=i+2;try{arr=JSON.parse(String(r[1]))}catch(e){arr=[]}}});
+    if(!Array.isArray(arr))arr=[];if(arr.indexOf(k)<0)arr.push(k);if(arr.length>500)arr=arr.slice(-500);const val=JSON.stringify(arr);
+    if(rw)SS.getRange(rw,2).setValue(val);else SS.appendRow(['ack',val])}
   else if(t==='start'){sh_('c').getRange(carRow_(b.car)._r,11).setValue(+b.v||0)}
   else if(t==='day'){
     const m=Array.isArray(b.m)&&b.m.length>=3?b.m.map(x=>({rt:String((x&&x.rt)||''),t1:String((x&&x.t1)||''),t2:String((x&&x.t2)||'')})):null;if(m)chkDayM_(m);
