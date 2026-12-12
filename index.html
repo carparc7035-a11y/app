@@ -130,7 +130,7 @@ table.sum td{padding:8px 0;border-bottom:.5px solid var(--sep)}table.sum td:last
 #hbody{overflow-x:auto}
 table.h{border-collapse:collapse;width:100%;font-size:14px}
 table.h th{background:var(--cell);padding:8px 5px;text-align:right;font-size:12px;color:var(--sub);font-weight:600}table.h th:first-child,table.h td:first-child{text-align:left;padding-left:12px}
-table.h td{padding:8px 5px;text-align:right;border-bottom:.5px solid var(--sep)}table.h td:last-child,table.h th:last-child{padding-right:12px}
+table.h td{padding:8px 5px;text-align:right;border-bottom:.5px solid var(--sep)}table.h td:last-child,table.h th:last-child{padding-right:12px}table.h .rz{background:rgba(70,120,210,.16);font-weight:700}
 td.g{color:var(--grn)}td.z{font-weight:700}
 #lbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px}#lbar button{flex:1 1 40%;padding:12px}
 #lnew{background:var(--cell);font-size:14px;margin:8px 16px;border-radius:14px}#lnew select{width:100%}
@@ -412,7 +412,7 @@ function drawHist(){
   if(/^g\d*$/.test(v)){
     const gx=(S.gens&&v.length>1)?S.gens[+v.slice(1)]:null;
     rows=(gx?gx.rows:S.gen).filter(x=>x.f!=null||x.h!=null||x.b!=null);
-    html=head(['Дата','Заправлено','Години','Літри','Залишок'])+rows.map(x=>`<tr><td>${x.d}</td><td class="g">${x.f==null?'':fmt(x.f)}</td><td>${x.h==null?'':fmt(x.h)}</td><td>${x.l==null?'':fmt(x.l)}</td><td class="z">${fmt(x.b)}</td></tr>`).join('')+'</tbody></table>';
+    html=head(['Дата','Заправлено','Години','Літри','Залишок']).replace('<th>Залишок</th>','<th class="rz">Залишок</th>')+rows.map(x=>`<tr><td>${x.d}</td><td class="g">${x.f==null?'':fmt(x.f)}</td><td>${x.h==null?'':fmt(x.h)}</td><td>${x.l==null?'':fmt(x.l)}</td><td class="rz">${fmt(x.b)}</td></tr>`).join('')+'</tbody></table>';
     const last=[...rows].reverse().find(x=>x.b!=null);
     sum=`${esc(gx?gx.name:'Генератор')} · записів: ${rows.length} · заправлено ${fmt(rows.reduce((a,x)=>a+(x.f||0),0))} л · пропрацював ${fmt(rows.reduce((a,x)=>a+(x.h||0),0))} год · залишок <b>${fmt(last&&last.b)} л</b>`;
   }else{
@@ -1296,19 +1296,34 @@ const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').inse
 function fuelRep(p,inr){const R=S.cars.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
   const lastO=a=>{let v=null;for(const x of a){const m=(x.o||[]).filter(y=>y!=null);if(m.length)v=Math.max(...m)}return v},fO=rs.map(x=>(x.o||[]).filter(y=>y!=null)).find(m=>m.length),pO=lastO(all.filter(x=>key(x.d)<key(p.f))),iO=lastO(rs),o0=pO!=null?pO:(fO?Math.min(...fO):null),o1=iO!=null?iO:o0;
-  return[n,op,sm(x=>x.f),us,cl?cl.l:(pre?pre.l:op),km,o0,o1]});
- const T=['Разом'].concat([1,2,3,4,5].map(i=>R.reduce((a,r)=>a+(r[i]||0),0)));T.push(null,null);
+  return[n,o0,o1,km,op,sm(x=>x.f),us,cl?cl.l:(pre?pre.l:op)]});
+ const T=['Разом',null,null].concat([3,4,5,6,7].map(i=>R.reduce((a,r)=>a+(r[i]||0),0)));
  const f2=x=>x==null?'—':(Math.round(x*100)/100).toLocaleString('uk-UA');
- $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Пробіг, км</th><th>Одометр на початок</th><th>Одометр на кінець</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>Одометр на початок</th><th>Одометр на кінець</th><th>Пробіг, км</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th class="rz">Залишок, л</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map((x,k,a)=>'<td'+(k===a.length-1?' class="rz"':'')+'>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  
- let gt='';if(gok()&&S.gens&&S.gens.length){const GR2=S.gens.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.fuel,g.engine?'двигун № '+g.engine:'',g.tank?'бак '+f2(g.tank)+' л':'',g.gk?'норма '+f2(g.gk)+' л/год':''].filter(Boolean).join(', ')||'—',op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op,sm('h')]}),
+ let gt='';if(gok()&&S.gens&&S.gens.length){const GR2=S.gens.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.fuel,g.engine?'двигун № '+g.engine:'',g.tank?'бак '+f2(g.tank)+' л':'',g.gk?'норма '+f2(g.gk)+' л/год':''].filter(Boolean).join(', ')||'—',sm('h'),op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op]}),
    TT=['Разом','—'].concat([2,3,4,5,6].map(i=>GR2.reduce((a,r)=>a+(r[i]||0),0)));
-  gt='<div class="sm" style="font-weight:700;margin:16px 0 6px">Генератори</div><table class="h"><thead><tr><th>Генератор</th><th>Дані генератора</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Мотогодини</th></tr></thead><tbody>'+GR2.concat([TT]).map((r,i)=>'<tr'+(i===GR2.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td>'+r.slice(2).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+  gt='<div class="sm" style="font-weight:700;margin:16px 0 6px">Генератори</div><table class="h"><thead><tr><th>Генератор</th><th>Дані генератора</th><th>Мотогодини</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th class="rz">Залишок, л</th></tr></thead><tbody>'+GR2.concat([TT]).map((r,i)=>'<tr'+(i===GR2.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td>'+r.slice(2).map((x,k,a)=>'<td'+(k===a.length-1?' class="rz"':'')+'>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
  if(gt)$('#hbody').insertAdjacentHTML('afterbegin','<div class="sm" style="font-weight:700;margin:6px 0">Автомобілі</div>');
  $('#hbody').insertAdjacentHTML('beforeend',gt);
  $('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
+function carRep(p,inr,n){
+ const all=S.data[n]||[],a=key(p.f),mx=x=>{const m=(x.o||[]).filter(y=>y!=null);return m.length?Math.max(...m):null},
+  nn=x=>x==null?'—':fmt(x),s2=x=>x==null?'—':(Math.round(x*100)/100).toLocaleString('uk-UA'),
+  before=all.filter(x=>key(x.d)<a),pre=[...before].reverse().find(x=>x.l!=null),inp=all.filter(x=>inr(x.d)),
+  rs=inp.filter(x=>(x.k||[]).some(y=>y>0)||x.s>0||x.f>0||mx(x)!=null);
+ let op=pre?pre.l:null,nd0=pre?pre.d:null;if(op==null){const f0=inp.find(x=>x.l!=null);if(f0){op=f0.l+(f0.s||0)-(f0.f||0);if(!f0.s&&!f0.f)nd0=f0.d}}
+ const pO=[...before].reverse().map(mx).find(y=>y!=null),fr=rs.find(x=>mx(x)!=null),lO=[...rs].reverse().map(mx).find(y=>y!=null),
+  o0=pO!=null?pO:(fr?Math.min(...fr.o.filter(y=>y!=null)):null),o1=lO!=null?lO:o0;
+ let run=pO!=null?pO:null,cl=op;const T=[0,0,0,0,0];
+ const body=rs.map(x=>{const m=mx(x);if(m!=null)run=m;if(x.l!=null)cl=x.l;(x.k||[]).forEach((y,i)=>{if(y>0)T[i]+=y});if(x.f>0)T[3]+=x.f;if(x.s>0)T[4]+=x.s;
+  return'<tr><td>'+x.d+'</td><td>'+nn(x.k&&x.k[0])+'</td><td>'+nn(x.k&&x.k[1])+'</td><td>'+nn(x.k&&x.k[2])+'</td><td>'+(run!=null?odo(run):'—')+'</td><td class="g">'+nn(x.f)+'</td><td>'+s2(x.s)+'</td><td class="rz">'+nn(x.l)+'</td></tr>'}).join('');
+ const info='<div style="margin:4px 0 10px;line-height:1.6">Залишок пального на початок: <b>'+(op==null?'—':fmt(op)+' л')+'</b>'+(nd0?' <span style="font-size:11px">(останній запис від '+esc(nd0)+')</span>':'')+'<br>Одометр: на початок <b>'+(o0==null?'—':odo(o0))+'</b> · на кінець <b>'+(o1==null?'—':odo(o1))+'</b></div>';
+ const tbl=rs.length?'<table class="h"><thead><tr>'+['Дата','Місто, км','Траса, км','Бездор., км','Одометр','Заправл., л','Витрачено, л'].map(x=>'<th>'+x+'</th>').join('')+'<th class="rz">Залишок, л</th></tr></thead><tbody>'+body+
+  '<tr style="font-weight:700"><td>Разом</td><td>'+(T[0]>0?nn(T[0]):'—')+'</td><td>'+(T[1]>0?nn(T[1]):'—')+'</td><td>'+(T[2]>0?nn(T[2]):'—')+'</td><td>—</td><td class="g">'+nn(T[3])+'</td><td>'+s2(T[4])+'</td><td class="rz">'+nn(cl)+'</td></tr></tbody></table>':'<div style="margin:10px 0">За цей період поїздок і заправок немає.</div>';
+ $('#hbody').innerHTML=info+tbl;$('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
 const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b;
-  if(v==='rep')return fuelRep(p,inr);if(v==='log'||v==='tor')return dh2();
+  if(v==='rep')return fuelRep(p,inr);if(v==='log'||v==='tor')return dh2();if(/^\d+$/.test(v))return carRep(p,inr,S.cars[+v]);
   const SD=S.data,SG=S.gen,SGs=S.gens;try{const nd={};for(const c in SD)nd[c]=SD[c].filter(x=>inr(x.d));
   for(const c in nd){if(!nd[c].some(x=>(x.o||[]).some(y=>y!=null))){let ov=null,lv=null;for(const x of SD[c]){if(key(x.d)>b)continue;const m=(x.o||[]).filter(y=>y!=null);if(m.length&&key(x.d)<a)ov=Math.max(...m);if(x.l!=null)lv=x.l}
     if(ov!=null)nd[c]=[{d:p.f+' – '+p.t,k:[null,null,null],lt:[null,null,null],o:[ov],f:null,s:null,l:lv},...nd[c]]}}S.data=nd;S.gen=(SG||[]).filter(x=>inr(x.d));if(SGs)S.gens=SGs.map(g=>({...g,rows:g.rows.filter(x=>inr(x.d))}));dh2()}finally{S.data=SD;S.gen=SG;S.gens=SGs}
@@ -1337,7 +1352,7 @@ function repEl(){const o=$('#hs').selectedOptions[0],v=$('#hs').value,tt=o?o.tex
   w.querySelectorAll('table').forEach(x=>{x.style.borderCollapse='collapse';x.style.width='100%'});
   w.querySelectorAll('th,td').forEach(x=>{x.style.border='1px solid #000';x.style.padding='5px 7px';x.style.fontSize='12px';x.style.textAlign=x.cellIndex===0?'left':'center'});
   w.querySelectorAll('th').forEach(x=>{x.style.background='#e6e6e6';x.style.fontWeight='700';x.style.textAlign='center'});
-  w.querySelectorAll('tr[style*="font-weight"] td').forEach(x=>{x.style.background='#f0f0f0'});return{w,tt,o}}
+  w.querySelectorAll('tr[style*="font-weight"] td').forEach(x=>{x.style.background='#f0f0f0'});w.querySelectorAll('.rz').forEach(x=>{x.style.background=x.tagName==='TH'?'#d3deee':'#dfe7f3';x.style.fontWeight='700'});return{w,tt,o}}
 function repView(){const{w}=repEl(),d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);overflow:auto;padding:16px 8px 90px';
   w.style.margin='0 auto';w.style.maxWidth='100%';w.style.boxShadow='0 6px 24px rgba(0,0,0,.35)';const b=document.createElement('button');b.textContent='Закрити';b.className='sec';b.style.cssText='position:fixed;top:12px;right:12px;z-index:91';
   b.onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};d.appendChild(w);d.appendChild(b);document.body.appendChild(d)}
