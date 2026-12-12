@@ -1295,10 +1295,11 @@ const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').inse
   const p=per();$('#hpf').value=p.f;$('#hpt').value=p.t;drawHist()};
 function fuelRep(p,inr){const R=S.cars.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
-  return[n,op,sm(x=>x.f),us,cl?cl.l:(pre?pre.l:op),km,km?us/km*100:null]});
- const T=['Разом'].concat([1,2,3,4,5].map(i=>R.reduce((a,r)=>a+(r[i]||0),0)));T.push(T[5]?T[3]/T[5]*100:null);
+  const lastO=a=>{let v=null;for(const x of a){const m=(x.o||[]).filter(y=>y!=null);if(m.length)v=Math.max(...m)}return v},fO=rs.map(x=>(x.o||[]).filter(y=>y!=null)).find(m=>m.length),pO=lastO(all.filter(x=>key(x.d)<key(p.f))),iO=lastO(rs),o0=pO!=null?pO:(fO?Math.min(...fO):null),o1=iO!=null?iO:o0;
+  return[n,op,sm(x=>x.f),us,cl?cl.l:(pre?pre.l:op),km,o0,o1]});
+ const T=['Разом'].concat([1,2,3,4,5].map(i=>R.reduce((a,r)=>a+(r[i]||0),0)));T.push(null,null);
  const f2=x=>x==null?'—':(Math.round(x*100)/100).toLocaleString('uk-UA');
- $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Пробіг, км</th><th>Сер., л/100 км</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>На кінець, л</th><th>Пробіг, км</th><th>Одометр на початок</th><th>Одометр на кінець</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map(x=>'<td>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  
  let gt='';if(gok()&&S.gens&&S.gens.length){const GR2=S.gens.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.fuel,g.engine?'двигун № '+g.engine:'',g.tank?'бак '+f2(g.tank)+' л':'',g.gk?'норма '+f2(g.gk)+' л/год':''].filter(Boolean).join(', ')||'—',op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op,sm('h')]}),
    TT=['Разом','—'].concat([2,3,4,5,6].map(i=>GR2.reduce((a,r)=>a+(r[i]||0),0)));
