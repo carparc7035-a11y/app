@@ -183,7 +183,7 @@ td.g{color:var(--grn)}td.z{font-weight:700}
 .pg .l{text-align:left}.pg .c{text-align:center}.pg .cap{font-size:8px}.pg td.cap{line-height:1.15}.pg .p2 td,.pg.p2 td{font-size:9.5px}.pg.p2 td.cap{font-size:8px}
 .pg{color:#000}.pg *{color:#000}
 @page{size:A4 landscape;margin:0}
-@media print{body>*:not(#let){display:none!important}#let{position:static!important;overflow:visible!important;background:#fff;padding:0!important}#let .bar,#lnew,#lbar,#lmenu{display:none!important}#lz{zoom:1!important}.pg{margin:0}}
+@media print{body>*:not(#let){display:none!important}#let{position:static!important;overflow:visible!important;background:#fff;padding:0!important}#let .bar,#lnew,#lbar,#lmenu{display:none!important}#lz{zoom:1!important}.pg{margin:0}html,body{background:#fff!important}.grp{margin:0 auto!important}.grp:last-child{page-break-after:auto}}
 </style></head><body>
 <header><div class="top"><svg class="flag" viewBox="0 0 3 2" width="26" height="17"><rect width="3" height="1" fill="#0057b7"/><rect y="1" width="3" height="1" fill="#ffd700"/></svg><div class="hh"><h1 id="ttl">Автопарк</h1><div id="sub"></div></div><button id="r" class="ib" title="Оновити дані"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button></div><div id="bar2"><button id="p">‹</button><select id="dt"></select><button id="n">›</button></div></header>
 <div id="st"></div>
@@ -484,7 +484,7 @@ function listHtml(){
 function drawLet(){
   const v=LV.v,L=LETS[+$('#lsel').value],show=(id,on)=>$(id).style.display=on?'':'none';
   show('#lback',!(v==='cars'||(v==='list'&&S.cars.length===1&&!gok())));
-  $('#ltt').textContent=v==='gen'?'⚡ Звіт генератора':v==='cars'?'📄 Оберіть авто':v==='list'?'📄 '+LV.c:v==='new'?'＋ Новий лист · '+LV.c:'📄 Лист № '+(L?L.n:'');
+  {const gp=document.getElementById('gpage');if(v==='gen'){if(!gp)document.head.insertAdjacentHTML('beforeend','<style id="gpage">@page{size:A4 landscape;margin:0}</style>')}else if(gp)gp.remove()}$('#ltt').textContent=v==='gen'?'⚡ Звіт генератора':v==='cars'?'📄 Оберіть авто':v==='list'?'📄 '+LV.c:v==='new'?'＋ Новий лист · '+LV.c:'📄 Лист № '+(L?L.n:'');
   show('#lmenu',v==='cars'||v==='list'||v==='gen');show('#lbar',v==='letter');show('#lz',v==='letter'||v==='gen');show('#lnew',v==='new'||(v==='letter'&&EDIT));
   if(v==='cars'){$('#lmenu').innerHTML=carMenu();return}
   if(v==='gen'){$('#lmenu').innerHTML=genForm();$('#lp').innerHTML=genPages().join('');$('#lz').style.zoom=Math.max(.45,Math.min(1,(innerWidth-8)/1122));return}
@@ -971,8 +971,8 @@ function genPages(){const D=genData(),PP=11,ch=[];for(let i=0;i<D.rows.length;i+
   return ch.map((c,i)=>{const last=i===ch.length-1;
     return `<div class="grp"><div style="text-align:center">${org?`<div style="font-size:19px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">${esc(org)}</div>`:''}<div style="border-top:2.5px solid #000;border-bottom:.75px solid #000;height:3px;margin:7px 0 12px"></div><div style="font-size:20px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">Відомість обліку роботи та витрати пального генератора</div>${sub?`<div style="font-size:14px;font-weight:700;margin-top:4px">${esc(sub)}</div>`:''}<div style="font-size:13px;margin-top:4px">Період: ${D.r.f} — ${D.r.t} · Залишок на початок: ${fmt(D.open)} л</div></div><table class="gt"><thead><tr><th>Дата</th><th>Заправка, л</th><th>Години роботи</th><th>Витрачено, л</th><th>Залишок, л</th></tr></thead><tbody>${c.map(x=>`<tr><td>${x.d}</td><td>${x.f==null?'':fmt(x.f)}</td><td>${x.h==null?'':fmt(x.h)}</td><td>${x.l==null?'':fmt(x.l)}</td><td>${fmt(x.b)}</td></tr>`).join('')||'<tr><td colspan="5">За цей період записів немає</td></tr>'}${last&&D.rows.length?`<tr class="gtot"><td>Разом</td><td>${fmt(D.f)}</td><td>${fmt(D.h)}</td><td>${fmt(D.l)}</td><td>${fmt(D.end)}</td></tr>`:''}</tbody></table>${last?`<div style="display:flex;gap:50px;margin-top:22px"><div style="flex:1">${repSigRow()}</div></div>`:''}<div class="gfoot">Сторінка ${i+1} з ${ch.length} · сформовано ${new Date().toLocaleDateString('uk-UA')}</div></div>`})}
 async function genPdf(){const b=$('#gpdf');b.disabled=true;b.textContent='Готую PDF…';
-  const host=document.createElement('div');host.style.cssText='position:fixed;left:-20000px;top:0;width:1122px';host.innerHTML=genPages().join('');document.body.appendChild(host);
-  try{await loadLib();const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),pg=[...host.querySelectorAll('.grp')];
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-20000px;top:0;width:1122px';document.body.appendChild(host);
+  try{host.innerHTML=genPages().join('');await loadLib();const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),pg=[...host.querySelectorAll('.grp')];
     for(let i=0;i<pg.length;i++){const cv=await html2canvas(pg[i],{scale:2,backgroundColor:'#fff'});if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,297,210)}
     const R=genRange();showPdf(new File([pdf.output('blob')],'Генератор '+R.f+' - '+R.t+'.pdf',{type:'application/pdf'}))
   }catch(e){if(e.name!=='AbortError')alert('PDF: '+e.message)}finally{host.remove();b.disabled=false;b.textContent='📤 PDF / Поділитись'}}
@@ -1290,9 +1290,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc]
 
 // ---- Звіти: період, звіт по пальному, PDF ----
 (function(){let HP=null;const D=/^\d\d\.\d\d\.\d{4}$/;
-function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');if(f&&D.test(f.value.trim()))HP.f=f.value.trim();if(t&&D.test(t.value.trim()))HP.t=t.value.trim();return HP}
-const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" style="width:115px" inputmode="numeric" placeholder="дд.мм.рррр"> по <input id="hpt" style="width:115px" inputmode="numeric" placeholder="дд.мм.рррр"><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
-  const p=per();$('#hpf').value=p.f;$('#hpt').value=p.t;drawHist()};
+function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');const rd=e=>{const v=e?e.value.trim():'';if(/^\d{4}-\d\d-\d\d$/.test(v)){const q=v.split('-');return q[2]+'.'+q[1]+'.'+q[0]}return D.test(v)?v:null},a=rd(f),b=rd(t);if(a)HP.f=a;if(b)HP.t=b;return HP}
+const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" type="date" style="width:150px"> по <input id="hpt" type="date" style="width:150px"><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
+  const p=per();$('#hpf').value=d2i(p.f);$('#hpt').value=d2i(p.t);drawHist()};
 function fuelRep(p,inr){const R=S.cars.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
   const lastO=a=>{let v=null;for(const x of a){const m=(x.o||[]).filter(y=>y!=null);if(m.length)v=Math.max(...m)}return v},fO=rs.map(x=>(x.o||[]).filter(y=>y!=null)).find(m=>m.length),pO=lastO(all.filter(x=>key(x.d)<key(p.f))),iO=lastO(rs),o0=pO!=null?pO:(fO?Math.min(...fO):null),o1=iO!=null?iO:o0;
@@ -1334,6 +1334,7 @@ function orgName(){const F=cfgNow();return String(F.rtit||F.htxt||unitNow()||'')
 function sigName(k){const F=cfgNow();return String(F[k+'_n']?((F[k+'_r']||'')+' '+F[k+'_n']):(F[k]||'')).trim()}
 function sigParts(k){const F=cfgNow();if(k==='rep'&&!F.rep_n&&!F.rep)k='tech';if(F[k+'_n'])return[String(F[k+'_r']||'').trim(),String(F[k+'_n']).trim()];const t=String(F[k]||'').trim().split(/\s+/).filter(Boolean);if(t.length<2)return['',t[0]||''];let n=t.pop();if(t.length&&/^[А-ЯІЇЄҐA-Z]\.$/.test(t[t.length-1]))n=t.pop()+' '+n;return[t.join(' '),n]}
 function repSigRow(){const p=sigParts('rep');return '<div style="display:flex;align-items:flex-end;gap:10px;font-size:14px"><div>Звіт склав:</div>'+(p[0]?'<div style="font-weight:700">'+esc(p[0])+'</div>':'')+'<div style="flex:0 0 150px;border-bottom:1px solid #000;height:20px"></div><div style="font-weight:700">'+esc(p[1])+'</div></div>'}
+window.orgName=orgName;window.sigName=sigName;window.repSigRow=repSigRow;
 function repSig(){return '<div style="margin-top:26px">'+repSigRow()+'</div>'}
 function sigHtml(rows){return '<div style="margin-top:30px">'+rows.map(([lb,k])=>'<div style="display:flex;align-items:flex-end;gap:12px;margin-top:20px"><div style="flex:0 0 40%">'+lb+'</div><div style="flex:1;border-bottom:1px solid #000;height:20px"></div><div style="flex:0 0 26%;text-align:right;font-weight:700">'+esc(sigName(k))+'</div></div><div style="display:flex;gap:12px"><div style="flex:0 0 40%"></div><div style="flex:1;text-align:center;font-size:10px">(підпис)</div><div style="flex:0 0 26%"></div></div>').join('')+'</div>'}
 function repTitle(v){if(v==='rep')return 'Відомість обліку пального по автопарку та генераторах';if(v==='tor')return 'Відомість стану технічного обслуговування';if(v==='log')return 'Журнал змін';if(/^g\d*$/.test(v))return 'Відомість обліку роботи та витрати пального генератора';return 'Відомість обліку пробігу та витрати пального'}
@@ -1353,8 +1354,8 @@ function repEl(){const o=$('#hs').selectedOptions[0],v=$('#hs').value,tt=o?o.tex
   w.querySelectorAll('th,td').forEach(x=>{x.style.border='1px solid #000';x.style.padding='5px 7px';x.style.fontSize='12px';x.style.textAlign=x.cellIndex===0?'left':'center'});
   w.querySelectorAll('th').forEach(x=>{x.style.background='#e6e6e6';x.style.fontWeight='700';x.style.textAlign='center'});
   w.querySelectorAll('tr[style*="font-weight"] td').forEach(x=>{x.style.background='#f0f0f0'});w.querySelectorAll('.rz').forEach(x=>{x.style.background=x.tagName==='TH'?'#d3deee':'#dfe7f3';x.style.fontWeight='700'});return{w,tt,o}}
-function repView(){const{w}=repEl(),d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);overflow:auto;padding:16px 8px 90px';
-  w.style.margin='0 auto';w.style.maxWidth='100%';w.style.boxShadow='0 6px 24px rgba(0,0,0,.35)';const b=document.createElement('button');b.textContent='Закрити';b.className='sec';b.style.cssText='position:fixed;top:12px;right:12px;z-index:91';
+function repView(){const{w}=repEl(),d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:90;background:#16181d;overflow:auto;-webkit-overflow-scrolling:touch;padding:56px 8px 90px';
+  w.style.margin='0 auto';w.style.maxWidth='none';w.style.zoom=Math.min(1,(innerWidth-16)/794);w.style.boxShadow='0 6px 24px rgba(0,0,0,.35)';const b=document.createElement('button');b.textContent='Закрити';b.className='sec';b.style.cssText='position:fixed;top:12px;right:12px;z-index:91';
   b.onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};d.appendChild(w);d.appendChild(b);document.body.appendChild(d)}
 function repPrint(){const{w,tt}=repEl(),f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.appendChild(f);
   const dd=f.contentWindow.document;dd.open();dd.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(tt)+'</title><style>@page{size:A4;margin:12mm}body{margin:0}</style></head><body>'+w.outerHTML.replace('width:794px','width:auto')+'</body></html>');dd.close();
