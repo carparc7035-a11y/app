@@ -90,21 +90,22 @@ function gsh_(){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(TAB.
   if(!s){s=ss.insertSheet(TAB.g);s.getRange(1,1,1,4).setValues([['Дата','Заправка, л','Години роботи','Витрачено, л']]).setFontWeight('bold');
     s.getRange(1,6,2,2).setValues([['Стартовий залишок, л',0],['Літрів на 1 годину',1]]);s.getRange('A:A').setNumberFormat('@')}
   return s}
-const GENS_TAB='Генератори',GEN_H=['Назва','Марка','Пальне','Бак, л','Л/год','Стартовий залишок, л','Номер двигуна','Аркуш'];
+const GENS_TAB='Генератори',GEN_H=['Назва','Марка','Пальне','Бак, л','Л/год','Стартовий залишок, л','Номер двигуна','Аркуш','Масло: старт, л'];
 function gensh_(){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(GENS_TAB);if(s)return s;
-  s=ss.insertSheet(GENS_TAB);s.getRange(1,1,1,8).setValues([GEN_H]).setFontWeight('bold');s.setFrozenRows(1);
+  s=ss.insertSheet(GENS_TAB);s.getRange(1,1,1,9).setValues([GEN_H]).setFontWeight('bold');s.setFrozenRows(1);
   s.getRange('A:C').setNumberFormat('@');s.getRange('G:H').setNumberFormat('@');
   const L=gsh_();if(L.getMaxRows()<5)L.insertRowsAfter(L.getMaxRows(),5-L.getMaxRows());const v=L.getRange(1,7,5,1).getValues();
-  s.getRange(2,1,1,8).setValues([['Генератор',String(v[2][0]||''),String(v[3][0]||''),+v[4][0]||0,+v[1][0]||1,+v[0][0]||0,'',TAB.g]]);
-  for(let i=1;i<=8;i++)s.setColumnWidth(i,i===1?150:130);return s}
-function gens_(){const s=gensh_(),n=s.getLastRow()-1;if(n<1)return[];
-  return s.getRange(2,1,n,8).getValues().map((r,i)=>({_r:i+2,name:String(r[0]).trim(),brand:String(r[1]||''),fuel:String(r[2]||''),tank:+r[3]||0,gk:+r[4]||1,st:+r[5]||0,engine:String(r[6]||''),sheet:String(r[7]||'')})).filter(g=>g.name)}
+  s.getRange(2,1,1,9).setValues([['Генератор',String(v[2][0]||''),String(v[3][0]||''),+v[4][0]||0,+v[1][0]||1,+v[0][0]||0,'',TAB.g,0]]);
+  for(let i=1;i<=9;i++)s.setColumnWidth(i,i===1?150:130);return s}
+function gens_(){const s=gensh_(),n=s.getLastRow()-1;if(String(s.getRange(1,9).getValue())==='')s.getRange(1,9).setValue('Масло: старт, л').setFontWeight('bold');if(n<1)return[];
+  return s.getRange(2,1,n,9).getValues().map((r,i)=>({_r:i+2,name:String(r[0]).trim(),brand:String(r[1]||''),fuel:String(r[2]||''),tank:+r[3]||0,gk:+r[4]||1,st:+r[5]||0,engine:String(r[6]||''),sheet:String(r[7]||''),oil0:+r[8]||0})).filter(g=>g.name)}
 function gjs_(g){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(g.sheet);if(s)return s;
-  s=ss.insertSheet(g.sheet);s.getRange(1,1,1,4).setValues([['Дата','Заправка, л','Години роботи','Витрачено, л']]).setFontWeight('bold');
+  s=ss.insertSheet(g.sheet);s.getRange(1,1,1,4).setValues([['Дата','Заправка, л','Години роботи','Витрачено, л']]).setFontWeight('bold');s.getRange(1,9,1,2).setValues([['Долито масла, л','Витрачено масла, л']]).setFontWeight('bold');
   s.getRange(1,6,2,2).setValues([['Стартовий залишок, л',g.st],['Літрів на 1 годину',g.gk]]);s.getRange('A:A').setNumberFormat('@');s.setFrozenRows(1);return s}
-function gen_(g){const s=gjs_(g),n=s.getLastRow()-1;
-  const rows=(n>0?s.getRange(2,1,n,3).getValues():[]).map((r,i)=>({r:i+2,d:ds_(r[0]),f:nn_(r[1]),h:nn_(r[2])})).filter(x=>x.d).sort((a,b)=>key_(a.d)-key_(b.d));
-  let bal=g.st;rows.forEach(x=>{x.l=x.h!=null?Math.round(x.h*g.gk*100)/100:null;bal=Math.round((bal+(x.f||0)-(x.l||0))*100)/100;x.b=bal});return rows}
+function gen_(g){const s=gjs_(g),n=s.getLastRow()-1;if(String(s.getRange(1,9).getValue())==='')s.getRange(1,9,1,2).setValues([['Долито масла, л','Витрачено масла, л']]).setFontWeight('bold');
+  const A=n>0?s.getRange(2,1,n,3).getValues():[],O=n>0?s.getRange(2,9,n,2).getValues():[];
+  const rows=A.map((r,i)=>({r:i+2,d:ds_(r[0]),f:nn_(r[1]),h:nn_(r[2]),oa:nn_(O[i][0]),ou:nn_(O[i][1])})).filter(x=>x.d).sort((a,b)=>key_(a.d)-key_(b.d));
+  let bal=g.st,ob=g.oil0||0;rows.forEach(x=>{x.l=x.h!=null?Math.round(x.h*g.gk*100)/100:null;bal=Math.round((bal+(x.f||0)-(x.l||0))*100)/100;x.b=bal;ob=Math.round((ob+(x.oa||0)-(x.ou||0))*100)/100;x.ob=ob});return rows}
 function genBy_(name){const a=gens_(),g=name?a.filter(x=>x.name===String(name))[0]:a[0];if(!g)throw new Error('Генератор не знайдено');return g}
 
 // ---------- рядки на кожен день (до сьогодні + 30 днів) ----------
@@ -133,7 +134,7 @@ function chkTo_(s,r,c){if(String(s.getRange(r,1).getValue()).trim()!==c)throw ne
 function state_(u,tok){
   ensure_();
   const cs=cars_(),A=acc_(cs),D=days_(),L=lets_(),adm=u.role==='admin',vis=adm?cs:cs.filter(c=>canCar_(u,c.c)),ga=adm||u.gen;
-  const data={},rates={},plates={},norms={},tanks={},fuels={},logos={},GS=ga?gens_().filter(g=>adm||canGen_(u,g.name)).map(g=>({name:g.name,brand:g.brand,fuel:g.fuel,tank:g.tank,gk:g.gk,st:g.st,engine:g.engine,rows:gen_(g)})):[],G0=GS[0]||{rows:[],st:0,gk:1,brand:'',fuel:'',tank:0};
+  const data={},rates={},plates={},norms={},tanks={},fuels={},logos={},GS=ga?gens_().filter(g=>adm||canGen_(u,g.name)).map(g=>({name:g.name,brand:g.brand,fuel:g.fuel,tank:g.tank,gk:g.gk,st:g.st,engine:g.engine,oil0:g.oil0,rows:gen_(g)})):[],G0=GS[0]||{rows:[],st:0,gk:1,brand:'',fuel:'',tank:0};
   vis.forEach(c=>{
     const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d));let bal=c.st;
     data[c.c]=rs.map((x,i)=>{
@@ -189,18 +190,18 @@ function write_(b,u){
   else if(t==='logo'){const c=carRow_(b.car),img=String(b.img||'');if(img.length>48000)throw new Error('Логотип завеликий');sh_('c').getRange(c._r,13).setNumberFormat('@').setValue(img)}
   else if(t==='gen'){const GG=genBy_(b.g),S=gjs_(GG),n=S.getLastRow()-1;let r=0;if(n>0)S.getRange(2,1,n,1).getValues().forEach((x,i)=>{if(ds_(x[0])===b.d)r=i+2});
     if(!r){r=S.getLastRow()+1;S.getRange(r,1).setNumberFormat('@').setValue(b.d)}
-    if(b.f!==undefined)S.getRange(r,2).setValue(blank_(b.f));if(b.h!==undefined)S.getRange(r,3).setValue(blank_(b.h));
+    if(b.f!==undefined)S.getRange(r,2).setValue(blank_(b.f));if(b.h!==undefined)S.getRange(r,3).setValue(blank_(b.h));if(b.oa!==undefined)S.getRange(r,9).setValue(blank_(b.oa));if(b.ou!==undefined)S.getRange(r,10).setValue(blank_(b.ou));
     const hv=S.getRange(r,3).getValue(),gk=+S.getRange(2,7).getValue()||1;S.getRange(r,4).setValue(typeof hv==='number'?Math.round(hv*gk*100)/100:'')}
   else if(t==='genset'){const G=genBy_(b.g),M=gensh_(),nm=b.name!==undefined?String(b.name).trim():G.name;if(!nm)throw new Error('Вкажіть назву генератора');if(/[,;]/.test(nm))throw new Error('Назва генератора не може містити коми чи крапки з комою');
     if(gens_().some(x=>x._r!==G._r&&x.name.toLowerCase()===nm.toLowerCase()))throw new Error('Генератор з такою назвою вже є');
     const gk=+b.gk>0?+b.gk:G.gk,st=(b.start!==undefined&&b.start!=='')?(+b.start||0):G.st;
-    M.getRange(G._r,1,1,7).setValues([[nm,String(b.brand||'').trim(),String(b.fuel||'').trim(),Math.max(0,+b.tank||0),gk,st,String(b.engine||'').trim()]]);
+    M.getRange(G._r,1,1,7).setValues([[nm,String(b.brand||'').trim(),String(b.fuel||'').trim(),Math.max(0,+b.tank||0),gk,st,String(b.engine||'').trim()]]);if(b.oil0!==undefined&&b.oil0!=='')M.getRange(G._r,9).setValue(Math.max(0,+b.oil0||0));
     if(nm!==G.name)gTok_(G.name,nm);gjs_(G).getRange(1,7,2,1).setValues([[st],[gk]])}
   else if(t==='genadd'){const nm=String(b.name||'').trim();if(!nm)throw new Error('Вкажіть назву генератора');if(/[,;]/.test(nm))throw new Error('Назва генератора не може містити коми чи крапки з комою');
     if(gens_().some(x=>x.name.toLowerCase()===nm.toLowerCase()))throw new Error('Генератор з такою назвою вже є');
     const ss=SpreadsheetApp.getActive(),base='Журнал · '+nm.replace(/[\[\]\*\?:\/\\]/g,' ').slice(0,80);let sn=base,q=1;while(ss.getSheetByName(sn))sn=base+' '+(++q);
     const gk=+b.gk>0?+b.gk:1,st=+b.start||0,M=gensh_(),r=M.getLastRow()+1;
-    M.getRange(r,1,1,8).setValues([[nm,String(b.brand||'').trim(),String(b.fuel||'').trim(),Math.max(0,+b.tank||0),gk,st,String(b.engine||'').trim(),sn]]);
+    M.getRange(r,1,1,9).setValues([[nm,String(b.brand||'').trim(),String(b.fuel||'').trim(),Math.max(0,+b.tank||0),gk,st,String(b.engine||'').trim(),sn,Math.max(0,+b.oil0||0)]]);
     gjs_({sheet:sn,st:st,gk:gk})}
   else if(t==='gendel'){const G=genBy_(b.g),ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(G.sheet);gTok_(G.name,'');gensh_().deleteRow(G._r);if(sh&&ss.getSheets().length>1)ss.deleteSheet(sh)}
   else if(t==='gstart'){const G=genBy_(b.g);gensh_().getRange(G._r,6).setValue(+b.v||0);gjs_(G).getRange(1,7).setValue(+b.v||0)}
