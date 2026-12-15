@@ -963,10 +963,15 @@ function lmBuild(S,L,F,H){
   const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
   P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));if(fu)P(M1,'L'+R29,fc(b0+fu))}P(M1,'O'+R29,nrm+'л/100км');
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
- else if(U.length){const i=rows.indexOf(U[0].r);let b0=null;if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(U[0].r.l||0)+(U[0].r.s||0)-(U[0].r.f||0);
-  const a0=key(U[0].d),a1=key(U[U.length-1].d),fr=rows.filter(x=>key(x.d)>=a0&&key(x.d)<=a1&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
-  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl-wlT))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');if(wlT>0){P(M1,'G'+(R29+1),'Прогрів');P(M1,'N'+(R29+1),fc(wlT));P(M1,'O'+(R29+1),String(wu).replace('.',',')+'л/год')}
-  fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
+ else if(U.length){
+  // «Наявність перед виїздом» — на початок періоду листа; усі заправки періоду йдуть окремими рядками «Отримано»
+  const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||U[0].r,i=rows.indexOf(r0);let b0=null;
+  if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+  const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0),q2=v=>String(Math.round(v*100)/100).replace('.',',');
+  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl-wlT))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');
+  if(wlT>0){P(M1,'G'+(R29+3),'Прогрів');P(M1,'N'+(R29+3),fc(wlT));P(M1,'O'+(R29+3),String(wu).replace('.',',')+'л/год')}
+  const rc=fr.length>4?fr.slice(0,3).concat([{f:fr.slice(3).reduce((s,x)=>s+x.f,0),d:fr[fr.length-1].d}]):fr;
+  rc.forEach((x,j)=>P(M1,'K'+(R29+j),q2(x.f)+'л______'+sh(x.d)))}
  // низ зворотного боку
  P(M2,'A'+(32+O2),[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A'+(34+O2),[B(S1(2,comp(F.check,9)))]);P(M2,'A'+(36+O2),[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
  const LMX=(pi,a)=>{const m=/^([A-Z]+)(\d+)$/.exec(a);if(!m)return null;let r=+m[2];const T=LMW[pi];if(pi===0){if(OFS&&r>23)r=r<=23+OFS?23:r-OFS;return T[m[1]+r]||null}return T[m[1]+'*']||null};
