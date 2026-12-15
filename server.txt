@@ -40,8 +40,8 @@ const roleOf_=v=>{v=String(v==null?'':v).trim();return v==='admin'?'admin':v==='
 const canCar_=(u,c)=>u.role==='admin'||u.cl.indexOf(c)>=0;
 function dropAcc_(car){const s=sh_('u'),n=s.getLastRow()-1;if(n<1)return;const R=s.getRange(2,4,n,1),v=R.getValues();let ch=0;
   const o=v.map(r=>{const l=String(r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),k=l.filter(x=>x!==car);if(k.length!==l.length){ch=1;return[k.join(', ')||'-']}return[r[0]]});if(ch)R.setValues(o)}
-function cars_(){const sc=sh_('c');if(sc.getMaxColumns()<14){const had=sc.getMaxColumns();sc.insertColumnsAfter(had,14-had);if(had<13)sc.getRange(1,13).setValue('Логотип');sc.getRange(1,14).setValue('Пальне')}
-  return rows_('c',14).map((r,i)=>({_r:i+2,c:String(r[0]).trim(),plate:String(r[1]||''),tank:+r[2]||0,base:+r[3]||0,adj:[+r[4]||0,+r[5]||0,+r[6]||0],rates:[+r[7]||0,+r[8]||0,+r[9]||0],st:+r[10]||0,from:ds_(r[11]),logo:String(r[12]||''),fuel:String(r[13]||'')})).filter(c=>c.c)}
+function cars_(){const sc=sh_('c');if(sc.getMaxColumns()<15){const had=sc.getMaxColumns();sc.insertColumnsAfter(had,15-had);if(had<13)sc.getRange(1,13).setValue('Логотип');if(had<14)sc.getRange(1,14).setValue('Пальне');sc.getRange(1,15).setValue('Прогрів, л/год')}
+  return rows_('c',15).map((r,i)=>({_r:i+2,c:String(r[0]).trim(),plate:String(r[1]||''),tank:+r[2]||0,base:+r[3]||0,adj:[+r[4]||0,+r[5]||0,+r[6]||0],rates:[+r[7]||0,+r[8]||0,+r[9]||0],st:+r[10]||0,from:ds_(r[11]),logo:String(r[12]||''),fuel:String(r[13]||''),wu:+r[14]||0})).filter(c=>c.c)}
 function acc_(cs){const out=[];(cs||cars_()).forEach(c=>{const s=ash_(c.c);if(!s)return;const n=s.getLastRow()-1;if(n<1)return;acc15_(s);
   s.getRange(2,1,n,15).getValues().forEach((r,i)=>{const d=ds_(r[1]);if(d)out.push({r:i+2,c:c.c,d,o:[2,3,4,5,6,7,9,10,11,12,13,14].map(j=>nn_(r[j])),f:nn_(r[8])})})});return out}
 
@@ -76,9 +76,9 @@ function migrate_(){
 // «Дні»: A–G — день загалом; H–P — маршрут, виїзд, приїзд окремо для місто / траса / бездоріжжя
 const DAY_M=['Маршрут (місто)','Виїзд (місто)','Приїзд (місто)','Маршрут (траса)','Виїзд (траса)','Приїзд (траса)','Маршрут (бездоріжжя)','Виїзд (бездоріжжя)','Приїзд (бездоріжжя)'];
 const DAY_M2=DAY_M.map(x=>x.replace(' (',' 2 ('));
-function dsh_(){const s=sh_('d');if(s.getMaxColumns()<25)s.insertColumnsAfter(s.getMaxColumns(),25-s.getMaxColumns());if(String(s.getRange(1,8).getValue()).trim()==='')s.getRange(1,8,1,9).setValues([DAY_M]).setFontWeight('bold');if(String(s.getRange(1,17).getValue()).trim()==='')s.getRange(1,17,1,9).setValues([DAY_M2]).setFontWeight('bold');return s}
-function days_(){dsh_();const t2_=v=>{const s=String(v==null?'':v);return /\+$/.test(s)?ts_(s.slice(0,-1))+'+':ts_(v)};return rows_('d',25).map(r=>{const m=[0,1,2,3,4,5].map(i=>({rt:String(r[7+3*i]==null?'':r[7+3*i]),t1:ts_(r[8+3*i]),t2:t2_(r[9+3*i])})),hm=m.some(x=>x.rt||x.t1||x.t2);
-  return{c:String(r[0]).trim(),d:ds_(r[1]),rt:String(r[2]),t1:ts_(r[3]),t2:ts_(r[4]),cg:String(r[5]),tn:nn_(r[6]),m:hm?m:null}}).filter(x=>x.c)}
+function dsh_(){const s=sh_('d');if(s.getMaxColumns()<26)s.insertColumnsAfter(s.getMaxColumns(),26-s.getMaxColumns());if(String(s.getRange(1,26).getValue()).trim()==='')s.getRange(1,26).setValue('Прогрів, хв').setFontWeight('bold');if(String(s.getRange(1,8).getValue()).trim()==='')s.getRange(1,8,1,9).setValues([DAY_M]).setFontWeight('bold');if(String(s.getRange(1,17).getValue()).trim()==='')s.getRange(1,17,1,9).setValues([DAY_M2]).setFontWeight('bold');return s}
+function days_(){dsh_();const t2_=v=>{const s=String(v==null?'':v);return /\+$/.test(s)?ts_(s.slice(0,-1))+'+':ts_(v)};return rows_('d',26).map(r=>{const m=[0,1,2,3,4,5].map(i=>({rt:String(r[7+3*i]==null?'':r[7+3*i]),t1:ts_(r[8+3*i]),t2:t2_(r[9+3*i])})),hm=m.some(x=>x.rt||x.t1||x.t2);
+  return{c:String(r[0]).trim(),d:ds_(r[1]),rt:String(r[2]),t1:ts_(r[3]),t2:ts_(r[4]),cg:String(r[5]),tn:nn_(r[6]),wm:nn_(r[25]),m:hm?m:null}}).filter(x=>x.c)}
 function chkDayM_(m){const tm=v=>{const p=/^(\d{1,2}):(\d\d)/.exec(v||'');return p?+p[1]*60+ +p[2]+(/\+$/.test(v)?1440:0):null},iv=[];
   m.forEach(x=>{const a=tm(x.t1),z=tm(x.t2);if(a!=null&&z!=null){if(z<=a)throw new Error('Повернення має бути пізніше за вибуття');iv.push([a,z])}});
   iv.sort((x,y)=>x[0]-y[0]);for(let k=1;k<iv.length;k++)if(iv[k][0]<=iv[k-1][1])throw new Error('Час різних видів їзди перетинається')}
@@ -142,17 +142,17 @@ function chkTo_(s,r,c){if(String(s.getRange(r,1).getValue()).trim()!==c)throw ne
 function state_(u,tok){
   ensure_();
   const cs=cars_(),A=acc_(cs),D=days_(),L=lets_(),adm=u.role==='admin',vis=adm?cs:cs.filter(c=>canCar_(u,c.c)),ga=adm||u.gen;
-  const data={},rates={},plates={},norms={},tanks={},fuels={},logos={},GS=ga?gens_().filter(g=>adm||canGen_(u,g.name)).map(g=>({name:g.name,brand:g.brand,fuel:g.fuel,tank:g.tank,gk:g.gk,st:g.st,engine:g.engine,oil0:g.oil0,rows:gen_(g)})):[],G0=GS[0]||{rows:[],st:0,gk:1,brand:'',fuel:'',tank:0},GL=ga?glets_().filter(l=>adm||canGen_(u,l.g)).map(glPub_):[];
+  const data={},rates={},plates={},norms={},tanks={},fuels={},warm={},logos={},GS=ga?gens_().filter(g=>adm||canGen_(u,g.name)).map(g=>({name:g.name,brand:g.brand,fuel:g.fuel,tank:g.tank,gk:g.gk,st:g.st,engine:g.engine,oil0:g.oil0,rows:gen_(g)})):[],G0=GS[0]||{rows:[],st:0,gk:1,brand:'',fuel:'',tank:0},GL=ga?glets_().filter(l=>adm||canGen_(u,l.g)).map(glPub_):[];
   vis.forEach(c=>{
-    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d));let bal=c.st;
+    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d)),wmap={};D.forEach(y=>{if(y.c===c.c&&y.wm)wmap[y.d]=y.wm});let bal=c.st;
     data[c.c]=rs.map((x,i)=>{
       const k=[0,1,2].map(m=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return q}),has=k.some(q=>q!=null);
-      const lt=k.map((q,m)=>q==null?null:q*c.rates[m]/100),km=has?k.reduce((a,q)=>a+(q||0),0):null,s=has?lt.reduce((a,v)=>a+(v||0),0):null;
+      const lt=k.map((q,m)=>q==null?null:q*c.rates[m]/100),km=has?k.reduce((a,q)=>a+(q||0),0):null,wm=wmap[x.d]||0,wl=(wm&&c.wu)?Math.round(wm/60*c.wu*100)/100:0,s=(has||wl)?lt.reduce((a,v)=>a+(v||0),0)+wl:null;
       if(i)bal=bal-(s||0)+(x.f||0);
-      return{r:x.r,d:x.d,o:x.o,k,lt,km,f:x.f,s,l:(has||x.f!=null||i===0)?bal:null}});
-    rates[c.c]=c.rates;plates[c.c]=c.plate;norms[c.c]={base:c.base,adj:c.adj};tanks[c.c]=c.tank;fuels[c.c]=c.fuel;if(c.logo)logos[c.c]=c.logo});
+      return{r:x.r,d:x.d,o:x.o,k,lt,km,f:x.f,wm,wl,s,l:(has||x.f!=null||i===0||wl>0)?bal:null}});
+    rates[c.c]=c.rates;plates[c.c]=c.plate;norms[c.c]={base:c.base,adj:c.adj};tanks[c.c]=c.tank;fuels[c.c]=c.fuel;warm[c.c]=c.wu;if(c.logo)logos[c.c]=c.logo});
   const ok=c=>canCar_(u,c);
-  return{role:u.role,user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,pass:x.pass,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
+  return{role:u.role,user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,pass:x.pass,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,warm,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
 }
 
 // ---------- запис ----------
@@ -178,7 +178,9 @@ function write_(b,u){
     const m=Array.isArray(b.m)&&b.m.length>=3?b.m.map(x=>({rt:String((x&&x.rt)||''),t1:String((x&&x.t1)||''),t2:String((x&&x.t2)||'')})):null;if(m)chkDayM_(m);
     const S=dsh_(),v=rows_('d',2);let r=0;v.forEach((x,i)=>{if(String(x[0]).trim()===b.car&&ds_(x[1])===b.d)r=i+2});if(!r)r=S.getLastRow()+1;
     while(m&&m.length<6)m.push({rt:'',t1:'',t2:''});const mv=m?[].concat(...m.slice(0,6).map(x=>[x.rt,x.t1,x.t2])):new Array(18).fill('');
-    S.getRange(r,1,1,25).setNumberFormat('@');S.getRange(r,1,1,25).setValues([[b.car,b.d,b.rt||'',b.t1||'',b.t2||'',b.cg||'',blank_(b.tn)].concat(mv)])}
+    S.getRange(r,1,1,25).setNumberFormat('@');S.getRange(r,1,1,25).setValues([[b.car,b.d,b.rt||'',b.t1||'',b.t2||'',b.cg||'',blank_(b.tn)].concat(mv)]);
+    const wm=(b.wm===undefined||b.wm===null||b.wm==='')?'':Math.max(0,Math.min(1440,Math.round(+b.wm)||0));S.getRange(r,26).setNumberFormat('0').setValue(wm);
+    if(wm>0&&!acc_([carRow_(b.car)]).some(x=>x.d===b.d)){const sc=carSheet_(b.car),rr=sc.getLastRow()+1;sc.getRange(rr,1,1,2).setNumberFormat('@').setValues([[b.car,b.d]])}}
   else if(t==='letter'){
     const S=lsh_(),v=rows_('l',2);let r=0;if(b.orig)v.forEach((x,i)=>{if(String(x[0])===String(b.orig.n)&&String(x[1])===b.orig.c)r=i+2});if(!r)r=S.getLastRow()+1;
     const L=b.l,D=/^\d\d\.\d\d\.\d{4}$/;if(!D.test(String(L.s||''))||!D.test(String(L.e||'')))throw new Error('Вкажіть дати вибуття і прибуття по наряду (дд.мм.рррр)');
@@ -191,9 +193,9 @@ function write_(b,u){
   else if(t==='caradd'){
     if(cars_().some(x=>x.c===b.car))throw new Error('Таке авто вже є');
     const ks=acc_().map(x=>key_(x.d)).sort((a,c)=>a-c),fr=ks.length?(''+ks[0]).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.$1'):Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),S=sh_('c'),r=S.getLastRow()+1;
-    S.getRange(r,1,1,12).setNumberFormat('@');S.getRange(r,1,1,12).setValues([[b.car,b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2],b.start||0,fr]]);if(b.img&&String(b.img).length<=48000)S.getRange(r,13).setNumberFormat('@').setValue(String(b.img));if(b.fuel)S.getRange(r,14).setNumberFormat('@').setValue(String(b.fuel));carSheet_(b.car)}
-  else if(t==='carset'){const c=carRow_(b.car);sh_('c').getRange(c._r,2,1,9).setValues([[b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2]]]);if(b.fuel!==undefined)sh_('c').getRange(c._r,14).setNumberFormat('@').setValue(String(b.fuel||''))}
-  else if(t==='cardel'){const c=carRow_(b.car);sh_('c').deleteRow(c._r);delCarSheet_(b.car);dropAcc_(b.car);dsh_();dropCar_('d',25,b.car);lsh_();dropCar_('l',20,b.car)}
+    S.getRange(r,1,1,12).setNumberFormat('@');S.getRange(r,1,1,12).setValues([[b.car,b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2],b.start||0,fr]]);if(b.img&&String(b.img).length<=48000)S.getRange(r,13).setNumberFormat('@').setValue(String(b.img));if(b.fuel)S.getRange(r,14).setNumberFormat('@').setValue(String(b.fuel));if(+b.wu>0)S.getRange(r,15).setValue(+b.wu);carSheet_(b.car)}
+  else if(t==='carset'){const c=carRow_(b.car);sh_('c').getRange(c._r,2,1,9).setValues([[b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2]]]);if(b.fuel!==undefined)sh_('c').getRange(c._r,14).setNumberFormat('@').setValue(String(b.fuel||''));if(b.wu!==undefined)sh_('c').getRange(c._r,15).setValue(Math.max(0,+b.wu||0))}
+  else if(t==='cardel'){const c=carRow_(b.car);sh_('c').deleteRow(c._r);delCarSheet_(b.car);dropAcc_(b.car);dsh_();dropCar_('d',26,b.car);lsh_();dropCar_('l',21,b.car)}
   else if(t==='cfg'){const S=sh_('s'),n=S.getLastRow()-1;if(n>0)S.getRange(2,1,n,2).clearContent();const e=Object.keys(b.cfg||{}).map(k=>[k,String(b.cfg[k])]);if(e.length)S.getRange(2,1,e.length,2).setValues(e)}
   else if(t==='logo'){const c=carRow_(b.car),img=String(b.img||'');if(img.length>48000)throw new Error('Логотип завеликий');sh_('c').getRange(c._r,13).setNumberFormat('@').setValue(img)}
   else if(t==='gen'){const GG=genBy_(b.g),S=gjs_(GG),n=S.getLastRow()-1;let r=0;if(n>0)S.getRange(2,1,n,1).getValues().forEach((x,i)=>{if(ds_(x[0])===b.d)r=i+2});
@@ -277,7 +279,7 @@ function lmBuild(S,L,F,H){
  const comp=(s,n)=>{const r=spx(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v}),B=o=>o?Object.assign(o,{b:1}):o,EN=(v,r)=>v?{m:'end',r,v,b:1}:null;
  // дні з поїздками у вікні листа (максимум 10)
  const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
- const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS;U.length=Math.min(U.length,NW);
+ const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS,W2=L.w2==='1',O2=W2?11:0;U.length=Math.min(U.length,NW);
  const NT=L.nt==='1'&&L.od!==''&&L.od!=null&&!isNaN(+L.od),OD=NT?+L.od:null;if(NT)U.length=0;
  // титул, корінець
  P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,EN(comp(F.instr,14),2)]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
@@ -292,12 +294,13 @@ function lmBuild(S,L,F,H){
  P(M1,'G'+R26,L.dn);P(M1,'H'+R26,L.dd?sh(L.dd):'');P(M1,'I'+R26,L.bs);P(M1,'J'+R26,L.mk);P(M1,'L'+R26,L.pl);P(M1,'O'+R26,L.gr);P(M1,'P'+R26,L.cg);
  const tn=U.reduce((s,u)=>s+(u.y.tn||0),0);if(tn)P(M1,'Q'+R26,tn);
  // зворотний бік: рядок на кожну поїздку
- let k=0,km=0,tl=0;const nrm=String(no.base).replace('.',',');
+ let k=0,km=0,tl=0,wmT=0,wlT=0;const nrm=String(no.base).replace('.',','),wu=+((S.warm&&S.warm[c])||0),CAP=W2?34:25;
  U.forEach(u=>{const sg=[0,1,2,3,4,5].filter(i=>u.r.o[2*i]!=null&&u.r.o[2*i+1]!=null).sort((a,b)=>u.r.o[2*a]-u.r.o[2*b]),rts=(u.y.rt||'').split(/\s*\/\s*/);
-  sg.forEach((m,j)=>{if(k>=25)return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
+  sg.forEach((m,j)=>{if(k>=(W2?34:25))return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
    const hm=!!u.y.m,mm=hm?(u.y.m[m]||{}):{},T1=hm?mm.t1:(j===0?u.y.t1:''),T2=hm?mm.t2:(j===sg.length-1?u.y.t2:'');P(M2,'A'+r,hm?(mm.rt||''):(rts[j]||rts[0]||''),o8);if(T1)P(M2,'D'+r,tm(T1,dm),{pt:6});if(T2){const nx=/\+$/.test(T2);P(M2,'E'+r,tm(T2.replace(/\+$/,''),nx?add(u.d,1).slice(0,5):dm),{pt:6})}
-   P(M2,'H'+r,b-a,o8);P(M2,'I'+r,'Х',o8);P(M2,'J'+r,nrm,o8);P(M2,'K'+r,'/',o8);P(M2,'L'+r,ad>0?'100+':ad<0?'100-':'100=',o8);P(M2,'M'+r,ad?Math.abs(ad)+'%=':'',o8);P(M2,'N'+r,fc(res),{pt:8,al:'right'});P(M2,'P'+r,a+'   -   '+b,{pt:b-a>=0&&String(a+b).length>12?8:9})})});
- if(k){P(M2,'A29','Всього пройдено кілометрів',{pt:8,al:'right'});P(M2,'H29',km,{pt:8});P(M2,'A30','Всього витрачено ДП',{pt:8,al:'right'});P(M2,'N30',fc(tl),{pt:8})}
+   P(M2,'H'+r,b-a,o8);P(M2,'I'+r,'Х',o8);P(M2,'J'+r,nrm,o8);P(M2,'K'+r,'/',o8);P(M2,'L'+r,ad>0?'100+':ad<0?'100-':'100=',o8);P(M2,'M'+r,ad?Math.abs(ad)+'%=':'',o8);P(M2,'N'+r,fc(res),{pt:8,al:'right'});P(M2,'P'+r,a+'   -   '+b,{pt:b-a>=0&&String(a+b).length>12?8:9})});
+  const wm=+(u.y.wm)||0;if(wm>0){const wl=wu?wm/60*wu:0;wmT+=wm;wlT+=wl;if(k<CAP){const r=6+k++;P(M2,'A'+r,'Прогрів двигуна',{pt:8});P(M2,'N'+r,fc(wl),{pt:8,al:'right'});P(M2,'O'+r,wm+' хв',{pt:8})}}});
+ if(k){P(M2,'A'+(29+O2),'Всього пройдено кілометрів',{pt:8,al:'right'});P(M2,'H'+(29+O2),km,{pt:8});P(M2,'A'+(30+O2),'Всього витрачено ДП',{pt:8,al:'right'});P(M2,'N'+(30+O2),fc(tl+wlT),{pt:8});if(wmT>0){P(M2,'K'+(29+O2),'Всього прогріто',{pt:8,al:'right'});P(M2,'O'+(29+O2),wmT+' хв',{pt:8})}}
  // пальне (розділ 1)
  if(NT){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
   if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
@@ -306,12 +309,11 @@ function lmBuild(S,L,F,H){
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
  else if(U.length){const i=rows.indexOf(U[0].r);let b0=null;if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(U[0].r.l||0)+(U[0].r.s||0)-(U[0].r.f||0);
   const a0=key(U[0].d),a1=key(U[U.length-1].d),fr=rows.filter(x=>key(x.d)>=a0&&key(x.d)<=a1&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
-  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');
+  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl-wlT))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');if(wlT>0){P(M1,'G'+(R29+1),'Прогрів');P(M1,'N'+(R29+1),fc(wlT));P(M1,'O'+(R29+1),String(wu).replace('.',',')+'л/год')}
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
  // низ зворотного боку
- P(M2,'A32',[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A34',[B(S1(2,comp(F.check,9)))]);P(M2,'A36',[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
- return[M1,M2,{trips:U.length}]}
-
+ P(M2,'A'+(32+O2),[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A'+(34+O2),[B(S1(2,comp(F.check,9)))]);P(M2,'A'+(36+O2),[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
+ return[M1,M2,{trips:U.length,wm:wmT,wl:wlT}]}
 function letterMaps_(S,L){
   const F=Object.assign({tech:'ст.л-нт Прізвище',ktp:'с-нт Прізвище',instr:'п/п-к Прізвище',chief:'м-р Прізвище',check:'ком. роти ст.л-нт Прізвище'},S.cfg||{});
   return lmBuild(S,L,F,{key:key_,add:add_});
@@ -343,23 +345,39 @@ function sheet15_(src){
     SpreadsheetApp.flush();
   }catch(e){try{src.deleteSheet(s)}catch(x){}throw new Error('Не вдалося створити аркуш «Бланк1_15»: '+(e.message||e))}
   return s}
+function sheet34_(src){
+  let s=src.getSheetByName('Бланк2_34');if(s)return s;
+  const b=src.getSheetByName('Бланк2');if(!b)throw new Error('У таблиці немає аркуша «Бланк2»');
+  s=b.copyTo(src).setName('Бланк2_34');
+  try{
+    let sum=0;for(let r=6;r<=28;r++)sum+=s.getRowHeight(r);
+    const h=Math.max(8,Math.round(sum/34));
+    s.insertRowsAfter(28,11);
+    for(let r=29;r<=39;r++)s.getRange(28,1,1,s.getMaxColumns()).copyTo(s.getRange(r,1));
+    for(let r=6;r<=39;r++)s.setRowHeight(r,h);
+    s.getRange(6,1,34,16).setFontSize(7);
+    SpreadsheetApp.flush();
+  }catch(e){try{src.deleteSheet(s)}catch(x){}throw new Error('Не вдалося створити аркуш «Бланк2_34»: '+(e.message||e))}
+  return s}
 function pdf_(u,b){
   const S=state_(u,b.token),L=S.lets.filter(x=>String(x.n)===String(b.n)&&x.c===b.c)[0];if(!L)throw new Error('Лист не знайдено');
   const src=SpreadsheetApp.getActive(),t1=src.getSheetByName('Бланк1'),t2=src.getSheetByName('Бланк2');
   if(!t1||!t2)throw new Error('У таблиці немає аркушів «Бланк1» і «Бланк2»');
-  const wd15=String(L.wd)==='1',tpl1=wd15?sheet15_(src):t1;
+  const wd15=String(L.wd)==='1',w2=String(L.w2)==='1',tpl1=wd15?sheet15_(src):t1,tpl2=w2?sheet34_(src):t2;
   const maps=letterMaps_(S,L),tmp=SpreadsheetApp.create('tmp_pdf_'+Date.now()),id=tmp.getId();
   try{
-    const cp=[tpl1,t2].map((t,i)=>{const c=t.copyTo(tmp);c.setName('Лист'+(i+1));return c});
+    const cp=[tpl1,tpl2].map((t,i)=>{const c=t.copyTo(tmp);c.setName('Лист'+(i+1));return c});
     tmp.deleteSheet(tmp.getSheets()[0]);
     const un=String((S.cfg&&S.cfg.unit)||'').trim(),LEG_U=String.fromCharCode(1040)+'7035';cp[0].createTextFinder('{unit}').matchCase(true).replaceAllWith(un);if(un&&un!==LEG_U)cp[0].createTextFinder(LEG_U).matchCase(true).replaceAllWith(un);
     const hand=String((S.cfg&&S.cfg.hand)||'')==='1';
     if(un)cp[0].createTextFinder(un).matchCase(true).findAll().forEach(r=>{const rv=r.getRichTextValue(),v=rv?rv.getText():'',j=v.indexOf(un);if(j<0)return;const ts=rv.getTextStyle(j,j+un.length).copy().setBold(true);if(hand)ts.setFontFamily('Caveat');r.setRichTextValue(rv.copy().setTextStyle(j,j+un.length,ts.build()).build())});
-    cp.forEach((sh,i)=>{trim_(sh,i?[36,22]:[wd15?37:32,17]);fill_(sh,maps[i],{hand})});
+    cp.forEach((sh,i)=>{trim_(sh,i?[w2?47:36,22]:[wd15?37:32,17]);fill_(sh,maps[i],{hand})});
+    if(maps[2]&&maps[2].wm>0){try{cp[1].getRange(29+(w2?11:0),11,1,4).merge()}catch(e){}}
     SpreadsheetApp.flush();
-    const url='https://docs.google.com/spreadsheets/d/'+id+'/export?format=pdf&size=A4&portrait=false&scale=4&gridlines=false&printtitle=false&sheetnames=false&pagenumbers=false&fzr=false&top_margin=0.25&bottom_margin=0.25&left_margin=0.25&right_margin=0.25&horizontal_alignment=CENTER&vertical_alignment=TOP';
+    const xl=b.fmt==='xlsx',url=xl?('https://docs.google.com/spreadsheets/d/'+id+'/export?format=xlsx'):'https://docs.google.com/spreadsheets/d/'+id+'/export?format=pdf&size=A4&portrait=false&scale=4&gridlines=false&printtitle=false&sheetnames=false&pagenumbers=false&fzr=false&top_margin=0.25&bottom_margin=0.25&left_margin=0.25&right_margin=0.25&horizontal_alignment=CENTER&vertical_alignment=TOP';
     const r=UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
-    if(r.getResponseCode()!==200)throw new Error('Експорт PDF: код '+r.getResponseCode());
+    if(r.getResponseCode()!==200)throw new Error('Експорт '+(xl?'Excel':'PDF')+': код '+r.getResponseCode());
+    if(xl)return{xlsx:Utilities.base64Encode(r.getBlob().getBytes()),name:'Дорожній лист '+L.n+'.xlsx',token:b.token};
     return{pdf:Utilities.base64Encode(r.getBlob().getBytes()),name:'Дорожній лист '+L.n+'.pdf',token:b.token};
   }finally{try{DriveApp.getFileById(id).setTrashed(true)}catch(e){}}
 }
@@ -710,11 +728,11 @@ function tgText_(){
   const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),yd=add_(today,-1),yk=key_(yd),sh=d=>d.slice(0,5);
   const L=['🚛 АВТОПАРК МР','━━━━━━━━━━━━━━','⛽️ Залишок пального','на ранок '+sh(today),'━━━━━━━━━━━━━━','','🚗 Автомобілі'];
   const foot=(u,f,t)=>['','📉 Використано за '+sh(yd)+': '+tgF_(u)+' л','⛽️ Заправлено за '+sh(yd)+': '+tgF_(f)+' л','📊 Залишок разом: '+tgF_(t)+' л'];
-  let u=0,f=0,t=0;const cs=cars_(),A=acc_(cs);
+  let u=0,f=0,t=0;const cs=cars_(),A=acc_(cs),DD=days_();
   cs.forEach(c=>{
-    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d));let bal=c.st;
+    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d)),wmp={};DD.forEach(y=>{if(y.c===c.c&&y.wm)wmp[y.d]=y.wm});let bal=c.st;
     rs.forEach((x,i)=>{if(key_(x.d)>yk)return;
-      const s=[0,1,2].reduce((a,m)=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return a+(q==null?0:q*c.rates[m]/100)},0);
+      const s=[0,1,2].reduce((a,m)=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return a+(q==null?0:q*c.rates[m]/100)},0)+((wmp[x.d]&&c.wu)?wmp[x.d]/60*c.wu:0);
       if(i)bal=bal-s+(x.f||0);
       if(x.d===yd){u+=s;f+=x.f||0}});
     const low=bal<30;t+=bal; // мало = менше 30 л
