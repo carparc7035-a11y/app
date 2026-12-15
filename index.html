@@ -898,11 +898,11 @@ const jp=()=>{try{return JSON.parse(ls('lcfg')||'{}')}catch(e){return{}}},
 CF=()=>({tech:'ст.л-нт Прізвище',ktp:'с-нт Прізвище',instr:'п/п-к Прізвище',chief:'м-р Прізвище',check:'ком. роти ст.л-нт Прізвище',...((S&&S.cfg)||{}),...(DEMO?jp():{})}),
 fc=v=>(Math.round(v*100)/100).toFixed(2).replace('.',','),sh=d=>d.slice(0,6)+d.slice(8);
 function xt34(h){const w=document.createElement('div');w.innerHTML=h;const ad=a=>{const m=/^([A-Z]+)(\d+)$/.exec(a);return m?[m[1],+m[2]]:null},tds=[...w.querySelectorAll('[data-a]')];
- tds.forEach(td=>{const a=ad(td.dataset.a);if(!a)return;const rs=+td.getAttribute('rowspan')||1;if(a[1]<29&&a[1]+rs-1>=29)td.setAttribute('rowspan',rs+11)});
- tds.forEach(td=>{const a=ad(td.dataset.a);if(a&&a[1]>=29)td.dataset.a=a[0]+(a[1]+11)});
- const t28=w.querySelector('[data-a="A28"]').parentNode;let prev=t28;
- for(let r=29;r<=39;r++){const c=t28.cloneNode(true);c.querySelectorAll('[data-a]').forEach(td=>{const a=ad(td.dataset.a);td.dataset.a=a[0]+r});prev.after(c);prev=c}
- const hh=(23*19.5/34).toFixed(2)+'px';for(let r=6;r<=39;r++){const tr=w.querySelector('[data-a="A'+r+'"]').parentNode;tr.style.height=hh;tr.querySelectorAll('td').forEach(td=>{td.style.fontSize='9px';td.style.lineHeight='1.05'})}
+ tds.forEach(td=>{const a=ad(td.dataset.a);if(!a)return;const rs=+td.getAttribute('rowspan')||1;if(a[1]<28&&a[1]+rs-1>=28)td.setAttribute('rowspan',rs+12)});
+ tds.forEach(td=>{const a=ad(td.dataset.a);if(a&&a[1]>=28)td.dataset.a=a[0]+(a[1]+12)});
+ const t27=w.querySelector('[data-a="A27"]').parentNode;let prev=t27;
+ for(let r=28;r<=39;r++){const c=t27.cloneNode(true);c.querySelectorAll('[data-a]').forEach(td=>{const a=ad(td.dataset.a);td.dataset.a=a[0]+r});prev.after(c);prev=c}
+ const hh=(22*19.5/34).toFixed(2)+'px';for(let r=6;r<=39;r++){const tr=w.querySelector('[data-a="A'+r+'"]').parentNode;tr.style.height=hh;tr.querySelectorAll('td').forEach(td=>{td.style.fontSize='9px';td.style.lineHeight='1.05'})}
  return w.innerHTML}
 function xt15(h){const w=document.createElement('div');w.innerHTML=h;const ad=a=>{const m=/^([A-Z]+)(\d+)$/.exec(a);return m?[m[1],+m[2]]:null},tds=[...w.querySelectorAll('[data-a]')];
  tds.forEach(td=>{const a=ad(td.dataset.a);if(!a)return;const rs=+td.getAttribute('rowspan')||1;if(a[1]<24&&a[1]+rs-1>=24)td.setAttribute('rowspan',rs+5)});
@@ -920,12 +920,12 @@ letterHtml=function(L){
      if(j>=0&&(x.b||HF))sl[i].innerHTML=esc(t.slice(0,j))+(x.b?bw(x.v):wr(x.v))+esc(t.slice(j+x.v.length));else sl[i].textContent=t})}
    else{const s=String(v),bp=Math.min(o.bp||0,s.length);td.innerHTML=bp?bw(s.slice(0,bp))+wr(s.slice(bp)):wr(s);td.style.textAlign=o.al||'center';if(o.pt)td.style.fontSize=(o.pt*1.311).toFixed(1)+'px'}});
    if(pi===1&&L.w2==='1')w.querySelectorAll('[data-a]').forEach(td=>{const m=/^[A-Z]+(\d+)$/.exec(td.dataset.a);if(m&&+m[1]>=6&&+m[1]<=39&&parseFloat(td.style.fontSize)>9.2)td.style.fontSize='9.2px'});
-   if(pi===1&&mp[2]&&mp[2].wm>0){const r=29+(L.w2==='1'?11:0),kc=w.querySelector('[data-a="K'+r+'"]');if(kc){kc.setAttribute('colspan','4');['L','M','N'].forEach(x=>{const e=w.querySelector('[data-a="'+x+r+'"]');if(e)e.remove()})}}
   return '<div class="pg">'+w.innerHTML+'</div>'}).join('')};
 // спільна логіка заповнення бланка (така сама, як у Code.gs)
 function lmSlot(n,s){if(!s)return null;if(s.m==='raw')return s.v;if(s.m==='end'){const k=Math.max(0,n-s.v.length-(s.r||2));return '_'.repeat(k)+s.v+'_'.repeat(Math.max(0,n-k-s.v.length))}if(s.m==='pad')return '_'.repeat(s.l)+s.v+'_'.repeat(s.r);
  if(s.m==='ctr'){const k=Math.max(0,n-s.v.length),l=Math.ceil(k/2);return '_'.repeat(l)+s.v+'_'.repeat(k-l)}
  const t='_'.repeat(s.l||0)+s.v;return t+'_'.repeat(Math.max(0,n-t.length))}
+const LMW=[{"A1":[27.8,11.0],"B1":[27.8,11.0],"C1":[27.8,11.0],"D1":[27.8,11.0],"E1":[26.3,11.0],"F1":[49.2,9.0],"G1":[272.4,9.0],"K1":[427.9,9.0],"P1":[174.8,6.5],"G2":[875.1,9.0],"G3":[82.8,9.0],"H3":[78.2,11.0],"I3":[90.5,11.0],"J3":[20.9,11.0],"K3":[253.1,9.0],"N3":[78.2,8.0],"O3":[96.6,8.0],"P3":[78.2,8.0],"Q3":[96.6,11.0],"G4":[82.8,11.0],"H4":[78.2,11.0],"I4":[90.5,11.0],"J4":[20.9,11.0],"K4":[602.7,9.0],"G5":[385.0,9.0],"L5":[490.1,9.0],"G6":[82.8,11.0],"H6":[302.2,7.0],"L6":[71.4,11.0],"M6":[69.1,11.0],"N6":[253.0,7.0],"Q6":[96.6,11.0],"G7":[875.1,9.0],"G8":[875.1,9.0],"G9":[82.8,11.0],"H9":[78.2,11.0],"I9":[90.5,11.0],"J9":[20.9,11.0],"K9":[506.1,9.0],"Q9":[96.6,11.0],"N10":[174.8,9.0],"P10":[174.8,8.0],"N11":[78.2,8.0],"O11":[96.6,8.0],"P11":[78.2,8.0],"Q11":[96.6,8.0],"N12":[78.2,9.0],"O12":[96.6,9.0],"P12":[78.2,9.0],"Q12":[96.6,9.0],"N13":[174.8,6.0],"P13":[174.8,6.0],"G14":[251.5,9.0],"J14":[274.0,9.0],"N14":[78.2,9.0],"O14":[96.6,9.0],"P14":[78.2,9.0],"Q14":[96.6,9.0],"G15":[251.5,9.0],"J15":[274.0,9.0],"N15":[78.2,9.0],"O15":[96.6,9.0],"P15":[78.2,9.0],"Q15":[96.6,9.0],"G16":[251.5,9.0],"J16":[274.0,9.0],"N16":[78.2,9.0],"O16":[96.6,9.0],"P16":[78.2,9.0],"Q16":[96.6,9.0],"G17":[251.5,9.0],"J17":[274.0,9.0],"N17":[78.2,9.0],"O17":[96.6,9.0],"P17":[78.2,9.0],"Q17":[96.6,9.0],"G18":[251.5,9.0],"J18":[274.0,9.0],"N18":[78.2,9.0],"O18":[96.6,9.0],"P18":[78.2,9.0],"Q18":[96.6,9.0],"G19":[251.5,9.0],"J19":[274.0,9.0],"N19":[78.2,9.0],"O19":[96.6,9.0],"P19":[78.2,9.0],"Q19":[96.6,9.0],"G20":[251.5,9.0],"J20":[274.0,9.0],"N20":[78.2,9.0],"O20":[96.6,9.0],"P20":[78.2,9.0],"Q20":[96.6,9.0],"G21":[251.5,9.0],"J21":[274.0,9.0],"N21":[78.2,9.0],"O21":[96.6,9.0],"P21":[78.2,9.0],"Q21":[96.6,9.0],"G22":[251.5,9.0],"J22":[274.0,9.0],"N22":[78.2,9.0],"O22":[96.6,9.0],"P22":[78.2,9.0],"Q22":[96.6,9.0],"G23":[251.5,9.0],"J23":[274.0,9.0],"N23":[78.2,9.0],"O23":[96.6,9.0],"P23":[78.2,9.0],"Q23":[96.6,9.0],"G24":[875.1,9.0],"G25":[82.8,8.5],"H25":[78.2,8.5],"I25":[90.5,8.5],"J25":[133.5,8.5],"L25":[71.4,8.5],"M25":[69.1,8.5],"N25":[78.2,8.5],"O25":[96.6,8.5],"P25":[78.2,8.5],"Q25":[96.6,8.5],"G26":[82.8,9.0],"H26":[78.2,9.0],"I26":[90.5,9.0],"J26":[133.5,9.0],"L26":[71.4,9.0],"M26":[69.1,9.0],"N26":[78.2,9.0],"O26":[96.6,9.0],"P26":[78.2,9.0],"Q26":[96.6,9.0],"G27":[875.1,8.5],"G28":[82.8,8.5],"H28":[78.2,8.5],"I28":[111.4,8.5],"K28":[112.6,9.0],"L28":[140.5,8.5],"N28":[78.2,8.5],"O28":[96.6,8.5],"P28":[78.2,8.5],"Q28":[96.6,8.5],"G29":[82.8,9.0],"H29":[78.2,9.0],"I29":[111.4,9.0],"K29":[112.6,9.0],"L29":[140.5,9.0],"N29":[78.2,9.0],"O29":[96.6,9.0],"P29":[78.2,9.0],"Q29":[96.6,9.0],"G30":[82.8,9.0],"H30":[78.2,9.0],"I30":[111.4,9.0],"K30":[112.6,9.0],"L30":[140.5,9.0],"N30":[78.2,9.0],"O30":[96.6,9.0],"P30":[78.2,9.0],"Q30":[96.6,9.0],"G31":[82.8,9.0],"H31":[78.2,9.0],"I31":[111.4,9.0],"K31":[112.6,9.0],"L31":[140.5,9.0],"N31":[78.2,9.0],"O31":[96.6,9.0],"P31":[78.2,9.0],"Q31":[96.6,9.0],"G32":[82.8,9.0],"H32":[78.2,9.0],"I32":[111.4,9.0],"K32":[112.6,9.0],"L32":[140.5,9.0],"N32":[78.2,9.0],"O32":[96.6,9.0],"P32":[78.2,9.0],"Q32":[96.6,9.0]},{"A*":[237.3,9.9],"D*":[58.2,9.9],"E*":[58.2,9.9],"F*":[32.8,9.9],"G*":[32.8,9.9],"H*":[51.3,9.9],"I*":[32.8,9.9],"J*":[32.8,9.9],"K*":[32.8,9.9],"L*":[32.8,9.9],"M*":[44.3,9.9],"N*":[51.3,9.9],"O*":[44.3,9.9],"P*":[148.6,9.9],"Q*":[28.1,9.9],"R*":[28.1,9.9],"S*":[28.1,9.9],"T*":[23.5,9.9],"U*":[26.6,9.9],"V*":[37.4,9.9]}];
 function lmBuild(S,L,F,H){
  const key=H.key,add=H.add,c=L.c,rows=S.data[c]||[],no=(S.norms&&S.norms[c])||{base:0,adj:[10,-15,0]},M1=[],M2=[];
  const fc=v=>(Math.round(v*100)/100).toFixed(2).replace('.',','),sh=d=>d.slice(0,6)+d.slice(8),tm=(t,d)=>'('+t+') '+d,P=(m,a,v,o)=>{if(v!==''&&v!=null)m.push([a,v,o||{}])};
@@ -935,7 +935,7 @@ function lmBuild(S,L,F,H){
  const comp=(s,n)=>{const r=spx(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v}),B=o=>o?Object.assign(o,{b:1}):o,EN=(v,r)=>v?{m:'end',r,v,b:1}:null;
  // дні з поїздками у вікні листа (максимум 10)
  const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
- const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS,W2=L.w2==='1',O2=W2?11:0;U.length=Math.min(U.length,NW);
+ const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS,W2=L.w2==='1',O2=W2?12:0;U.length=Math.min(U.length,NW);
  const NT=L.nt==='1'&&L.od!==''&&L.od!=null&&!isNaN(+L.od),OD=NT?+L.od:null;if(NT)U.length=0;
  // титул, корінець
  P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,EN(comp(F.instr,14),2)]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
@@ -950,13 +950,13 @@ function lmBuild(S,L,F,H){
  P(M1,'G'+R26,L.dn);P(M1,'H'+R26,L.dd?sh(L.dd):'');P(M1,'I'+R26,L.bs);P(M1,'J'+R26,L.mk);P(M1,'L'+R26,L.pl);P(M1,'O'+R26,L.gr);P(M1,'P'+R26,L.cg);
  const tn=U.reduce((s,u)=>s+(u.y.tn||0),0);if(tn)P(M1,'Q'+R26,tn);
  // зворотний бік: рядок на кожну поїздку
- let k=0,km=0,tl=0,wmT=0,wlT=0;const nrm=String(no.base).replace('.',','),wu=+((S.warm&&S.warm[c])||0),CAP=W2?34:25;
+ let k=0,km=0,tl=0,wmT=0,wlT=0;const nrm=String(no.base).replace('.',','),wu=+((S.warm&&S.warm[c])||0),CAP=W2?34:22;
  U.forEach(u=>{const sg=[0,1,2,3,4,5].filter(i=>u.r.o[2*i]!=null&&u.r.o[2*i+1]!=null).sort((a,b)=>u.r.o[2*a]-u.r.o[2*b]),rts=(u.y.rt||'').split(/\s*\/\s*/);
-  sg.forEach((m,j)=>{if(k>=(W2?34:25))return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
+  const r0=6+k;sg.forEach((m,j)=>{if(k>=CAP)return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
    const hm=!!u.y.m,mm=hm?(u.y.m[m]||{}):{},T1=hm?mm.t1:(j===0?u.y.t1:''),T2=hm?mm.t2:(j===sg.length-1?u.y.t2:'');P(M2,'A'+r,hm?(mm.rt||''):(rts[j]||rts[0]||''),o8);if(T1)P(M2,'D'+r,tm(T1,dm),{pt:6});if(T2){const nx=/\+$/.test(T2);P(M2,'E'+r,tm(T2.replace(/\+$/,''),nx?add(u.d,1).slice(0,5):dm),{pt:6})}
    P(M2,'H'+r,b-a,o8);P(M2,'I'+r,'Х',o8);P(M2,'J'+r,nrm,o8);P(M2,'K'+r,'/',o8);P(M2,'L'+r,ad>0?'100+':ad<0?'100-':'100=',o8);P(M2,'M'+r,ad?Math.abs(ad)+'%=':'',o8);P(M2,'N'+r,fc(res),{pt:8,al:'right'});P(M2,'P'+r,a+'   -   '+b,{pt:b-a>=0&&String(a+b).length>12?8:9})});
-  const wm=+(u.y.wm)||0;if(wm>0){const wl=wu?wm/60*wu:0;wmT+=wm;wlT+=wl;if(k<CAP){const r=6+k++;P(M2,'A'+r,'Прогрів двигуна',{pt:8});P(M2,'N'+r,fc(wl),{pt:8,al:'right'});P(M2,'O'+r,wm+' хв',{pt:8})}}});
- if(k){P(M2,'A'+(29+O2),'Всього пройдено кілометрів',{pt:8,al:'right'});P(M2,'H'+(29+O2),km,{pt:8});P(M2,'A'+(30+O2),'Всього витрачено ДП',{pt:8,al:'right'});P(M2,'N'+(30+O2),fc(tl+wlT),{pt:8});if(wmT>0){P(M2,'K'+(29+O2),'Всього прогріто',{pt:8,al:'right'});P(M2,'O'+(29+O2),wmT+' хв',{pt:8})}}
+  const wm=+(u.y.wm)||0;if(wm>0){const wl=wu?wm/60*wu:0;wmT+=wm;wlT+=wl;if(6+k>r0)P(M2,'O'+r0,wm+' хв',{pt:8})}});
+ if(k){if(wmT>0){P(M2,'A'+(28+O2),'Всього прогріто',{pt:8,al:'right'});P(M2,'O'+(28+O2),wmT+' хв',{pt:8})}P(M2,'A'+(29+O2),'Всього пройдено кілометрів',{pt:8,al:'right'});P(M2,'H'+(29+O2),km,{pt:8});P(M2,'A'+(30+O2),'Всього витрачено ДП',{pt:8,al:'right'});P(M2,'N'+(30+O2),fc(tl+wlT),{pt:8})}
  // пальне (розділ 1)
  if(NT){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
   if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
@@ -969,6 +969,8 @@ function lmBuild(S,L,F,H){
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
  // низ зворотного боку
  P(M2,'A'+(32+O2),[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A'+(34+O2),[B(S1(2,comp(F.check,9)))]);P(M2,'A'+(36+O2),[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
+ const LMX=(pi,a)=>{const m=/^([A-Z]+)(\d+)$/.exec(a);if(!m)return null;let r=+m[2];const T=LMW[pi];if(pi===0){if(OFS&&r>23)r=r<=23+OFS?23:r-OFS;return T[m[1]+r]||null}return T[m[1]+'*']||null};
+ [M1,M2].forEach((M,pi)=>M.forEach(e=>{if(Array.isArray(e[1]))return;const q=LMX(pi,e[0]);if(!q)return;const sx=String(e[1]),o=e[2]||(e[2]={}),p0=o.pt||q[1];let p=p0;while(p>6&&sx.length*p*1.311*(o.bp?.56:.52)>q[0]-6)p-=.5;if(p<p0)o.pt=p}));
  return[M1,M2,{trips:U.length,wm:wmT,wl:wlT}]}
 // постійні дані листа: кнопка зміни
 const P=document.createElement('div');P.id='lcp';document.body.appendChild(P);
