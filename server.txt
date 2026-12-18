@@ -32,6 +32,16 @@ function users_(){return rows_('u',4).map((r,i)=>{const raw=String(r[3]==null?''
   return{_r:i+2,raw,login:String(r[0]).trim(),pass:String(r[1]),role:roleOf_(r[2]),cl:cars,gl,gall:cl.some(isG),gen:cl.some(isG)||gl.length>0,car:cars[0]||''}}).filter(u=>u.login)}
 // «Генератор» у стовпці — доступ до всіх генераторів; «⚡Назва» — до конкретного
 const accTok_=o=>o.cl.concat(o.gall?['Генератор']:[],o.gl.map(n=>'⚡'+n)).join(', ')||'-';
+
+// ---------- паролі: в аркуші зберігається лише солоний хеш (h1$сіль$хеш), сам пароль відновити неможливо ----------
+const PW_RE=/^h1\$[0-9a-f]{16}\$[0-9a-f]{64}$/;
+const hex_=b=>b.map(x=>('0'+(x&255).toString(16)).slice(-2)).join('');
+function pwHash_(p,salt){let h=salt+'|'+p;for(let i=0;i<300;i++)h=hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,h+salt,Utilities.Charset.UTF_8));return h}
+function pwMake_(p){const salt=hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,Utilities.getUuid(),Utilities.Charset.UTF_8)).slice(0,16);return 'h1$'+salt+'$'+pwHash_(String(p),salt)}
+const pwHashed_=s=>PW_RE.test(String(s));
+function pwOk_(stored,p){stored=String(stored);if(!stored)return false;if(pwHashed_(stored)){const a=stored.split('$');return pwHash_(String(p),a[1])===a[2]}return stored===String(p)}
+// разово запустіть у редакторі, щоб одразу замінити всі старі паролі в таблиці на хеші
+function hashAllPasswords(){const S=sh_('u');let n=0;users_().forEach(u=>{if(u.pass!==''&&!pwHashed_(u.pass)){S.getRange(u._r,2).setNumberFormat('@').setValue(pwMake_(u.pass));n++}});return 'Захешовано паролів: '+n}
 const canGen_=(u,n)=>u.role==='admin'||u.gall||u.gl.indexOf(n)>=0;
 function gTok_(oldN,newN){const s=sh_('u'),n=s.getLastRow()-1;if(n<1)return;const R=s.getRange(2,4,n,1),v=R.getValues();let ch=0;
   const o=v.map(r=>{const l=String(r[0]==null?'':r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),k=[];l.forEach(x=>{if(x==='⚡'+oldN){if(newN)k.push('⚡'+newN)}else k.push(x)});
@@ -152,7 +162,7 @@ function state_(u,tok){
       return{r:x.r,d:x.d,o:x.o,k,lt,km,f:x.f,wm,wl,s,l:(has||x.f!=null||i===0||wl>0)?bal:null}});
     rates[c.c]=c.rates;plates[c.c]=c.plate;norms[c.c]={base:c.base,adj:c.adj};tanks[c.c]=c.tank;fuels[c.c]=c.fuel;warm[c.c]=c.wu;if(c.logo)logos[c.c]=c.logo});
   const ok=c=>canCar_(u,c);
-  return{role:u.role,user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,pass:x.pass,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,warm,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
+  return{role:u.role,user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,warm,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
 }
 
 // ---------- запис ----------
@@ -238,13 +248,13 @@ function write_(b,u){
       C.getRange(c._r,11).setValue(st);C.getRange(c._r,12).setNumberFormat('@').setValue(f)});ensure_()}
   else if(t==='useradd'){const S=sh_('u'),L=String(b.login||'').trim(),P=String(b.pass||'');if(!L||!P)throw new Error('Впишіть логін і пароль');
     if(users_().some(x=>x.login.toLowerCase()===L.toLowerCase()))throw new Error('Такий логін уже є');
-    const r=S.getLastRow()+1;S.getRange(r,1,1,4).setNumberFormat('@');S.getRange(r,1,1,4).setValues([[L,P,roleOf_(b.role),'-']])}
+    const r=S.getLastRow()+1;S.getRange(r,1,1,4).setNumberFormat('@');S.getRange(r,1,1,4).setValues([[L,pwMake_(P),roleOf_(b.role),'-']])}
   else if(t==='userset'){const us=users_(),o=us.filter(x=>x.login===b.orig)[0];if(!o)throw new Error('Користувача не знайдено');
-    const L=String(b.login||'').trim(),P=String(b.pass||''),role=roleOf_(b.role);if(!L||!P)throw new Error('Впишіть логін і пароль');
+    const L=String(b.login||'').trim(),P=String(b.pass||''),role=roleOf_(b.role);if(!L)throw new Error('Впишіть логін');if(!P&&!o.pass)throw new Error('Впишіть пароль');
     if(us.some(x=>x!==o&&x.login.toLowerCase()===L.toLowerCase()))throw new Error('Такий логін уже є');
     if(o.login===u.login&&(L!==o.login||role!==o.role))throw new Error('Свій логін і роль змінювати не можна');
     if(o.role==='admin'&&role!=='admin'&&us.filter(x=>x.role==='admin').length<2)throw new Error('Потрібен хоча б один адмін');
-    const S=sh_('u');S.getRange(o._r,1,1,3).setNumberFormat('@');S.getRange(o._r,1,1,3).setValues([[L,P,role]]);
+    const S=sh_('u');S.getRange(o._r,1,1,3).setNumberFormat('@');S.getRange(o._r,1,1,3).setValues([[L,P?pwMake_(P):(pwHashed_(o.pass)?o.pass:pwMake_(o.pass)),role]]);
     if(L!==o.login&&!o.raw)S.getRange(o._r,4).setNumberFormat('@').setValue(accTok_(o))}
   else if(t==='userdel'){const us=users_(),o=us.filter(x=>x.login===b.login)[0];if(!o)throw new Error('Користувача не знайдено');
     if(o.login===u.login)throw new Error('Не можна видалити себе');
@@ -404,9 +414,11 @@ function handle_(b){
   if(b.type==='login'){
     const cache=CacheService.getScriptCache(),k='f_'+String(b.login||'').toLowerCase().trim(),n=+cache.get(k)||0;
     if(n>=5)return{error:'locked'};
-    const u=users_().filter(x=>x.login.toLowerCase()===String(b.login||'').toLowerCase().trim()&&x.pass!==''&&x.pass===String(b.password))[0];
+    const u=users_().filter(x=>x.login.toLowerCase()===String(b.login||'').toLowerCase().trim()&&x.pass!==''&&pwOk_(x.pass,b.password))[0];
     if(!u){cache.put(k,String(n+1),600);return{error:'bad'}}
-    cache.remove(k);migrate_();return state_(u,mkTok_(u.login));
+    cache.remove(k);
+    if(!pwHashed_(u.pass)){try{sh_('u').getRange(u._r,2).setNumberFormat('@').setValue(pwMake_(b.password))}catch(e){}}
+    migrate_();return state_(u,mkTok_(u.login));
   }
   const lg=chkTok_(b.token);if(!lg)return{error:'auth'};
   const u=users_().filter(x=>x.login===lg)[0];if(!u)return{error:'auth'};
@@ -456,7 +468,7 @@ function setup_(b){
     if(!L||P.length<4)return{error:'Впишіть логін і пароль (щонайменше 4 символи)'};
     const ss=SpreadsheetApp.getActive(),before=ss.getSheets();
     const u=mkSheet_(ss,TAB.u,['Логін','Пароль','Роль (admin, driver або viewer)','Авто (для водія; через кому; «Генератор» — усі генератори; «⚡Назва» — конкретний генератор)'],[1,2,3,4]);
-    u.getRange(2,1,1,4).setValues([[L,P,'admin','']]);
+    u.getRange(2,1,1,4).setValues([[L,pwMake_(P),'admin','']]);
     mkSheet_(ss,TAB.c,['Авто','Номерний знак','Бак, л','Норма л/100 км','Місто, %','Траса, %','Бездоріжжя, %','Ставка місто','Ставка траса','Ставка бездоріжжя','Початковий залишок, л','Перший день','Логотип','Пальне'],[1,2,12]);
     mkSheet_(ss,TAB.d,['Авто','Дата','Маршрут','Виїзд','Приїзд','Вантаж','Маса, т'].concat(DAY_M,DAY_M2),[1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]);
     mkSheet_(ss,TAB.l,LET_H,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]);
@@ -469,9 +481,10 @@ function setup_(b){
       ['Бланк1','Бланк2'].forEach(n=>{if(!ss.getSheetByName(n))ss.insertSheet(n)});
     }
     const info=ss.getSheetByName('Читай мене')||ss.insertSheet('Читай мене');
-    info.clear();info.getRange(1,1,5,1).setValues([['Автопарк: таблиця-база для додатка.'],[''],['Аркуші з даними вручну не редагуйте: з ними працює додаток.'],['Користувачів і доступи змінюйте в додатку (Налаштування → Користувачі).'],['Доступ до цієї таблиці давайте лише тим, хто має бачити всі паролі й дані.']]);
+    info.clear();info.getRange(1,1,6,1).setValues([['Автопарк: таблиця-база для додатка.'],[''],['Аркуші з даними вручну не редагуйте: з ними працює додаток.'],['Користувачів і доступи змінюйте в додатку (Налаштування → Користувачі).'],['Доступ до цієї таблиці давайте лише тим, хто має бачити всі дані автопарку.'],['Щодня о 02:00 створюється копія таблиці в папці «Резерв Автопарк» на Google Диску (зберігається 30 останніх).']]);
     before.forEach(s=>{try{if(['Аркуш1','Лист1','Sheet1'].indexOf(s.getName())>=0&&s.getLastRow()===0&&ss.getSheets().length>1)ss.deleteSheet(s)}catch(e){}});
     SpreadsheetApp.flush();
+    try{backupSetup()}catch(e){warn+=(warn?' ':'')+'Резервні копії не ввімкнено автоматично ('+(e.message||e)+'). Запустіть функцію backupSetup у редакторі скрипта.'}
     const me=users_().filter(x=>x.login===L)[0];
     const out=state_(me,mkTok_(me.login));if(warn)out.warn=warn;return out;
   }finally{lock.releaseLock()}
@@ -774,16 +787,18 @@ function tgTick(){const c=tgCfg_();if(!c.on||!c.chats.length)return;
 function tgTrig_(c){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='tgTick')ScriptApp.deleteTrigger(t)});
   if(c.on)ScriptApp.newTrigger('tgTick').timeBased().atHour(c.hour).everyDays(1).inTimezone(TZ).create()}
 
+// пошук людей/груп, які натиснули Start у боті
+function tgFind_(c){const up=tgApi_('getUpdates',{limit:100}),have={};c.known.forEach(k=>have[k.id]=1);
+  up.forEach(x=>{const m=x.message||x.my_chat_member||x.channel_post,ch=m&&m.chat;if(!ch)return;const id=String(ch.id);
+    if(!have[id]){have[id]=1;c.known.push({id,name:ch.title||[ch.first_name,ch.last_name].filter(Boolean).join(' ')||ch.username||id})}})}
+
 // дії з додатка (лише адмін)
 function tg_(u,b){
   if(u.role!=='admin')return{error:'forbidden'};
   let c=tgCfg_(),msg='';const a=b.a;
   if(a==='token'){const t=String(b.tok||'').trim();if(!/^\d+:[\w-]{20,}$/.test(t))throw new Error('Невірний формат токена');
-    TGP.setProperty('TG_TOKEN',t);try{c.bot=tgApi_('getMe').username||''}catch(e){TGP.deleteProperty('TG_TOKEN');throw e}tgSave_(c)}
-  else if(a==='find'){const up=tgApi_('getUpdates',{limit:100}),have={};c.known.forEach(k=>have[k.id]=1);
-    up.forEach(x=>{const m=x.message||x.my_chat_member||x.channel_post,ch=m&&m.chat;if(!ch)return;const id=String(ch.id);
-      if(!have[id]){have[id]=1;c.known.push({id,name:ch.title||[ch.first_name,ch.last_name].filter(Boolean).join(' ')||ch.username||id})}});
-    tgSave_(c);msg='Знайдено: '+c.known.length}
+    TGP.setProperty('TG_TOKEN',t);try{c.bot=tgApi_('getMe').username||''}catch(e){TGP.deleteProperty('TG_TOKEN');throw e}tgSave_(c);try{tgFind_(c);tgSave_(c)}catch(e){}}
+  else if(a==='find'){tgFind_(c);tgSave_(c);msg='Знайдено: '+c.known.length}
   else if(a==='save'){if(b.on&&!tgTok_())throw new Error('Спочатку вкажіть токен бота');
     const kn={};c.known.forEach(k=>kn[k.id]=1);
     c.on=!!b.on;c.hour=Math.max(0,Math.min(23,Math.floor(+b.hour)||0));c.chats=(b.chats||[]).map(String).filter(id=>kn[id]);
@@ -792,3 +807,19 @@ function tg_(u,b){
     const r=tgSend_(tgText_(),c.chats);msg='Надіслано: '+r.ok+(r.fail?', помилок: '+r.fail+' ('+r.err+')':'')}
   c=tgCfg_();
   return{msg,tg:{has:!!tgTok_(),bot:c.bot,on:c.on,hour:c.hour,chats:c.chats,known:c.known}}}
+
+
+// ---------- Резервна копія таблиці на Google Диск (щодня о 02:00) ----------
+// Один раз запустіть backupSetup() у редакторі: вона створить тригер і зробить першу копію.
+const BK_FOLDER='Резерв Автопарк',BK_KEEP=30;
+function backupNow_(){
+  const ss=SpreadsheetApp.getActive(),pre=ss.getName()+' · копія ',it=DriveApp.getFoldersByName(BK_FOLDER),dir=it.hasNext()?it.next():DriveApp.createFolder(BK_FOLDER);
+  DriveApp.getFileById(ss.getId()).makeCopy(pre+Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd HH:mm'),dir);
+  const fs=[],g=dir.getFiles();while(g.hasNext()){const x=g.next();if(x.getName().indexOf(pre)===0)fs.push(x)}
+  fs.sort((a,b)=>b.getDateCreated()-a.getDateCreated());
+  fs.slice(BK_KEEP).forEach(x=>x.setTrashed(true))}
+function backupDaily(){backupNow_()}
+function backupSetup(){
+  ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='backupDaily')ScriptApp.deleteTrigger(t)});
+  ScriptApp.newTrigger('backupDaily').timeBased().atHour(2).everyDays(1).inTimezone(TZ).create();
+  backupNow_();return 'Готово: щоденна копія о 02:00, перша копія створена в папці «'+BK_FOLDER+'»'}

@@ -1226,10 +1226,13 @@ function drawCm(){if($('#cmg').style.display==='block')drawSet()}
 let TG=null,TGEDIT=0;
 async function tgCall(o,keep){const r=await post({type:'tg',token:S.token,...o});if(r.error)throw new Error(r.error==='forbidden'?'Лише для адміністратора':r.error);TG=r.tg;if(keep)Object.assign(TG,keep);return r}
 function tgCollect(){if(!TG||!$('#tghour'))return null;const k={on:$('#tgon').checked,hour:+$('#tghour').value,chats:[...document.querySelectorAll('[data-tgc]:checked')].map(x=>x.dataset.tgc)};Object.assign(TG,k);return k}
+function tgGuide(){
+  const bot=TG&&TG.bot?`<a href="https://t.me/${esc(TG.bot)}" target="_blank" rel="noopener">t.me/${esc(TG.bot)}</a>`:'посилання на вашого бота';
+  return `<details class="card"${TG&&TG.has?'':' open'} style="margin-bottom:12px"><summary style="font-weight:600;cursor:pointer">Як налаштувати (5 хвилин)</summary><ol style="margin:10px 0 0 18px;padding:0;line-height:1.45"><li>У Telegram знайдіть <b>@BotFather</b> і натисніть Start.</li><li>Надішліть команду <b>/newbot</b>. Введіть назву (напр. «Автопарк») і ім'я бота, що закінчується на <b>bot</b> (напр. my_autopark_bot).</li><li>BotFather надішле <b>токен</b> — довгий рядок на кшталт 123456:ABC… Скопіюйте його, вставте нижче й натисніть «Підключити». Нікому не показуйте токен.</li><li>Кожен, хто має отримувати звіт, відкриває бота (${bot}) і натискає <b>Start</b>. Для групи: додайте бота в групу й напишіть там будь-яке повідомлення.</li><li>Натисніть «Знайти отримувачів» і позначте галочками, кому слати.</li><li>Увімкніть «Надсилати щоранку», оберіть годину й натисніть «Зберегти».</li><li>Натисніть «Надіслати тест»: повідомлення має прийти одразу.</li></ol><div class="sm" style="margin-top:8px">Звіт приходить у межах години після обраного часу. Якщо не приходить, перевірте, що отримувач натиснув Start і стоїть галочка біля його імені.</div></details>`}
 function tgHtml(){
   if(DEMO)return '<div class="card">У демо-режимі недоступно.</div>';
   if(!TG){tgCall({a:'get'}).then(()=>{if(SV.v==='tg')drawSet()}).catch(e=>status(e.message));return '<div class="sm" style="margin:8px">Завантаження…</div>'}
-  let h='';
+  let h=tgGuide();
   if(!TG.has||TGEDIT)h+=`<div class="card"><label style="margin-top:0">Токен бота (від @BotFather)</label><input id="tgtok" type="password" autocomplete="off" placeholder="123456:ABC..."><div class="sm" style="margin:6px 2px">Токен зберігається лише на сервері й назад у додаток не повертається.</div><div class="btns"><button data-tg="token">Підключити</button></div></div>`;
   else h+=`<div class="ig"><button class="ir" data-tg="chtok"><span class="rt">Бот: @${esc(TG.bot||'—')} ✓<small>Натисніть, щоб змінити токен</small></span><span class="chev">›</span></button></div>`;
   if(TG.has){
