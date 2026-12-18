@@ -190,6 +190,7 @@ td.g{color:var(--grn)}td.z{font-weight:700}
 <div id="set"><div class="sheet"><h3>Підключення</h3><div class="sm" style="margin:0 0 8px">Посилання на скрипт (Apps Script Web App):</div><input id="url" placeholder="https://script.google.com/macros/s/.../exec"><div class="btns"><button id="sv">Зберегти й підключити</button><button id="scx" class="sec">Скасувати</button></div></div></div>
 <div id="wz"><div class="sheet"><div id="wzb"></div></div></div>
 <div id="login" class="card"><h2>Вхід</h2>
+<button id="googleLogin" type="button">Увійти через Google</button><div class="sm" style="text-align:center;margin:6px 0 12px">Перший вхід: прив’яжіть Google до свого облікового запису</div>
 <label>Логін</label><input id="lg" autocomplete="username" autocapitalize="off" placeholder="логін">
 <label>Пароль</label><input id="pw" type="password" autocomplete="current-password">
 <button id="go">Увійти</button><button id="demo" class="sec">Демо (без входу)</button><button id="gconn" class="sec">Підключення до таблиці</button><button id="newp" class="sec">＋ Новий користувач (створити свою таблицю)</button></div>
@@ -253,6 +254,28 @@ async function load(){
     if(!d.data)throw new Error(d.error||'невірна відповідь');
     adopt(d);status('Підключено до таблиці ✓');chrome();render();
   }catch(e){status('Помилка: '+e.message,1)}
+}
+const GOOGLE_CLIENT_ID='1016577932319-b8gb7d0pir8lgb3ui4uvlu42frhb5m7r.apps.googleusercontent.com';
+const GOOGLE_REDIRECT='https://carparc7035-a11y.github.io/app/';
+function googleStart(){
+  if(!URL_){showLogin('Спочатку підключіть свою таблицю');return}
+  const a=new Uint8Array(24);crypto.getRandomValues(a);const state=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');
+  ls('gstate',state);ls('gpair','');
+  const q=new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:GOOGLE_REDIRECT,response_type:'code',scope:'openid email profile',state,prompt:'select_account',access_type:'online'});
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.toString();
+}
+async function googleReturn(){
+  const q=new URLSearchParams(location.search),code=q.get('code'),state=q.get('state');if(!code)return;
+  history.replaceState({},document.title,GOOGLE_REDIRECT);
+  if(!state||state!==ls('gstate')){ls('gstate','');showLogin('Перевірка входу не пройдена. Спробуйте ще раз.');return}
+  ls('gstate','');if(!URL_){showLogin('Спочатку підключіть свою таблицю');return}
+  try{
+    status('Перевіряємо Google-акаунт…');
+    let r=await post({type:'google',code});
+    if(r.pair){const lg=prompt('Це перший вхід. Введіть свій чинний логін Автопарку:');if(!lg)return showLogin('Прив’язку скасовано');const pw=prompt('Введіть чинний пароль Автопарку:');if(!pw)return showLogin('Прив’язку скасовано');r=await post({type:'googlePair',ticket:r.ticket,login:lg,password:pw});}
+    if(!r.token)throw new Error(r.error||'Не вдалося увійти через Google');
+    TOKEN=r.token;ls('tok',TOKEN);adopt(r);status('Вхід через Google успішний ✓');chrome();render();
+  }catch(e){showLogin('Помилка Google-входу: '+e.message)}
 }
 async function doLogin(){
   const lg=$('#lg').value.trim(),pw=$('#pw').value;if(!lg||!pw)return;
@@ -438,7 +461,7 @@ document.addEventListener('change',e=>{if(e.target.id!=='nlc'||!$('#lmk'))return
   set('mk',P.mk||c);set('pl',(S.plates||{})[c]||P.pl);if(P.n){set('dr',P.dr);set('st',P.st);set('rt',P.rt);set('gr',P.gr);set('cg',P.cg)}});
 $('#sv').onclick=()=>{URL_=$('#url').value.trim();ls('url',URL_);$('#set').style.display='none';load()};
 $('#sub').textContent='Облік пального · '+new Date().toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'});
-$('#go').onclick=doLogin;$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+$('#go').onclick=doLogin;$('#googleLogin').onclick=googleStart;$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});googleReturn();
 // ---- Дорожній лист ----
 const UNIT='',toD=s=>{const[a,b,c]=s.split('.');return new Date(+c,+b-1,+a)},fD=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();
 const add=(s,n)=>{const d=toD(s);d.setDate(d.getDate()+n);return fD(d)},r2=x=>x==null?'':(Math.round(x*100)/100).toLocaleString('uk-UA');

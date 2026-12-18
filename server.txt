@@ -270,6 +270,7 @@ const sh2_=d=>d.slice(0,6)+d.slice(8);
 function lmSlot(n,s){if(!s)return null;if(s.m==='raw')return s.v;if(s.m==='end'){const k=Math.max(0,n-s.v.length-(s.r||2));return '_'.repeat(k)+s.v+'_'.repeat(Math.max(0,n-k-s.v.length))}if(s.m==='pad')return '_'.repeat(s.l)+s.v+'_'.repeat(s.r);
  if(s.m==='ctr'){const k=Math.max(0,n-s.v.length),l=Math.ceil(k/2);return '_'.repeat(l)+s.v+'_'.repeat(k-l)}
  const t='_'.repeat(s.l||0)+s.v;return t+'_'.repeat(Math.max(0,n-t.length))}
+const LMW=[{"A1":[27.8,11.0],"B1":[27.8,11.0],"C1":[27.8,11.0],"D1":[27.8,11.0],"E1":[26.3,11.0],"F1":[49.2,9.0],"G1":[272.4,9.0],"K1":[427.9,9.0],"P1":[174.8,6.5],"G2":[875.1,9.0],"G3":[82.8,9.0],"H3":[78.2,11.0],"I3":[90.5,11.0],"J3":[20.9,11.0],"K3":[253.1,9.0],"N3":[78.2,8.0],"O3":[96.6,8.0],"P3":[78.2,8.0],"Q3":[96.6,11.0],"G4":[82.8,11.0],"H4":[78.2,11.0],"I4":[90.5,11.0],"J4":[20.9,11.0],"K4":[602.7,9.0],"G5":[385.0,9.0],"L5":[490.1,9.0],"G6":[82.8,11.0],"H6":[302.2,7.0],"L6":[71.4,11.0],"M6":[69.1,11.0],"N6":[253.0,7.0],"Q6":[96.6,11.0],"G7":[875.1,9.0],"G8":[875.1,9.0],"G9":[82.8,11.0],"H9":[78.2,11.0],"I9":[90.5,11.0],"J9":[20.9,11.0],"K9":[506.1,9.0],"Q9":[96.6,11.0],"N10":[174.8,9.0],"P10":[174.8,8.0],"N11":[78.2,8.0],"O11":[96.6,8.0],"P11":[78.2,8.0],"Q11":[96.6,8.0],"N12":[78.2,9.0],"O12":[96.6,9.0],"P12":[78.2,9.0],"Q12":[96.6,9.0],"N13":[174.8,6.0],"P13":[174.8,6.0],"G14":[251.5,9.0],"J14":[274.0,9.0],"N14":[78.2,9.0],"O14":[96.6,9.0],"P14":[78.2,9.0],"Q14":[96.6,9.0],"G15":[251.5,9.0],"J15":[274.0,9.0],"N15":[78.2,9.0],"O15":[96.6,9.0],"P15":[78.2,9.0],"Q15":[96.6,9.0],"G16":[251.5,9.0],"J16":[274.0,9.0],"N16":[78.2,9.0],"O16":[96.6,9.0],"P16":[78.2,9.0],"Q16":[96.6,9.0],"G17":[251.5,9.0],"J17":[274.0,9.0],"N17":[78.2,9.0],"O17":[96.6,9.0],"P17":[78.2,9.0],"Q17":[96.6,9.0],"G18":[251.5,9.0],"J18":[274.0,9.0],"N18":[78.2,9.0],"O18":[96.6,9.0],"P18":[78.2,9.0],"Q18":[96.6,9.0],"G19":[251.5,9.0],"J19":[274.0,9.0],"N19":[78.2,9.0],"O19":[96.6,9.0],"P19":[78.2,9.0],"Q19":[96.6,9.0],"G20":[251.5,9.0],"J20":[274.0,9.0],"N20":[78.2,9.0],"O20":[96.6,9.0],"P20":[78.2,9.0],"Q20":[96.6,9.0],"G21":[251.5,9.0],"J21":[274.0,9.0],"N21":[78.2,9.0],"O21":[96.6,9.0],"P21":[78.2,9.0],"Q21":[96.6,9.0],"G22":[251.5,9.0],"J22":[274.0,9.0],"N22":[78.2,9.0],"O22":[96.6,9.0],"P22":[78.2,9.0],"Q22":[96.6,9.0],"G23":[251.5,9.0],"J23":[274.0,9.0],"N23":[78.2,9.0],"O23":[96.6,9.0],"P23":[78.2,9.0],"Q23":[96.6,9.0],"G24":[875.1,9.0],"G25":[82.8,8.5],"H25":[78.2,8.5],"I25":[90.5,8.5],"J25":[133.5,8.5],"L25":[71.4,8.5],"M25":[69.1,8.5],"N25":[78.2,8.5],"O25":[96.6,8.5],"P25":[78.2,8.5],"Q25":[96.6,8.5],"G26":[82.8,9.0],"H26":[78.2,9.0],"I26":[90.5,9.0],"J26":[133.5,9.0],"L26":[71.4,9.0],"M26":[69.1,9.0],"N26":[78.2,9.0],"O26":[96.6,9.0],"P26":[78.2,9.0],"Q26":[96.6,9.0],"G27":[875.1,8.5],"G28":[82.8,8.5],"H28":[78.2,8.5],"I28":[111.4,8.5],"K28":[112.6,9.0],"L28":[140.5,8.5],"N28":[78.2,8.5],"O28":[96.6,8.5],"P28":[78.2,8.5],"Q28":[96.6,8.5],"G29":[82.8,9.0],"H29":[78.2,9.0],"I29":[111.4,9.0],"K29":[112.6,9.0],"L29":[140.5,9.0],"N29":[78.2,9.0],"O29":[96.6,9.0],"P29":[78.2,9.0],"Q29":[96.6,9.0],"G30":[82.8,9.0],"H30":[78.2,9.0],"I30":[111.4,9.0],"K30":[112.6,9.0],"L30":[140.5,9.0],"N30":[78.2,9.0],"O30":[96.6,9.0],"P30":[78.2,9.0],"Q30":[96.6,9.0],"G31":[82.8,9.0],"H31":[78.2,9.0],"I31":[111.4,9.0],"K31":[112.6,9.0],"L31":[140.5,9.0],"N31":[78.2,9.0],"O31":[96.6,9.0],"P31":[78.2,9.0],"Q31":[96.6,9.0],"G32":[82.8,9.0],"H32":[78.2,9.0],"I32":[111.4,9.0],"K32":[112.6,9.0],"L32":[140.5,9.0],"N32":[78.2,9.0],"O32":[96.6,9.0],"P32":[78.2,9.0],"Q32":[96.6,9.0]},{"A*":[237.3,9.9],"D*":[58.2,9.9],"E*":[58.2,9.9],"F*":[32.8,9.9],"G*":[32.8,9.9],"H*":[51.3,9.9],"I*":[32.8,9.9],"J*":[32.8,9.9],"K*":[32.8,9.9],"L*":[32.8,9.9],"M*":[44.3,9.9],"N*":[51.3,9.9],"O*":[44.3,9.9],"P*":[148.6,9.9],"Q*":[28.1,9.9],"R*":[28.1,9.9],"S*":[28.1,9.9],"T*":[23.5,9.9],"U*":[26.6,9.9],"V*":[37.4,9.9]}];
 function lmBuild(S,L,F,H){
  const key=H.key,add=H.add,c=L.c,rows=S.data[c]||[],no=(S.norms&&S.norms[c])||{base:0,adj:[10,-15,0]},M1=[],M2=[];
  const fc=v=>(Math.round(v*100)/100).toFixed(2).replace('.',','),sh=d=>d.slice(0,6)+d.slice(8),tm=(t,d)=>'('+t+') '+d,P=(m,a,v,o)=>{if(v!==''&&v!=null)m.push([a,v,o||{}])};
@@ -279,8 +280,12 @@ function lmBuild(S,L,F,H){
  const comp=(s,n)=>{const r=spx(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v}),B=o=>o?Object.assign(o,{b:1}):o,EN=(v,r)=>v?{m:'end',r,v,b:1}:null;
  // дні з поїздками у вікні листа (максимум 10)
  const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
- const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS,W2=L.w2==='1',O2=W2?11:0;U.length=Math.min(U.length,NW);
- const NT=L.nt==='1'&&L.od!==''&&L.od!=null&&!isNaN(+L.od),OD=NT?+L.od:null;if(NT)U.length=0;
+ const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS,W2=L.w2==='1',O2=W2?12:0;U.length=Math.min(U.length,NW);
+ const FD=L.fd==='1',NT=!FD&&L.nt==='1'&&L.od!==''&&L.od!=null&&!isNaN(+L.od),OD=NT?+L.od:null;if(NT||FD)U.length=0;
+  // режим «перший день»: лише одометр на початок, вид ДП, наявність і норма; поїздки ігноруються
+  let OF=null;if(FD){const pr=rows.filter(x=>key(x.d)<key(L.s)&&x.o.some(v=>v!=null));
+    if(pr.length)OF=Math.max(...pr[pr.length-1].o.filter(v=>v!=null));
+    else{const f0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.o.some(v=>v!=null));if(f0)OF=Math.min(...f0.o.filter(v=>v!=null))}}
  // титул, корінець
  P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,EN(comp(F.instr,14),2)]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
  P(M1,'K3',[{m:'raw',v:' '+L.n}]);P(M1,'G5',[B(S1(2,comp(L.dr,8)))]);if(L.st)P(M1,'L5',[S1(2,comp(L.st,8))]);P(M1,'G7',[S1(1,L.rt)]);P(M1,'G8',[EN(comp(F.chief,8),2)]);
@@ -288,31 +293,42 @@ function lmBuild(S,L,F,H){
  const T=spx(F.tech),K=spx(F.ktp),tb=(T[0]+'_________'+T[1]).length,kb=(K[0]+' _________'+K[1]).length;
  U.forEach((u,i)=>{const o=u.r.o.filter(v=>v!=null),r=14+i;P(M1,'G'+r,T[0]+'_________'+T[1]+'  '+u.d+'р',{al:'right',bp:tb});P(M1,'J'+r,K[0]+' _________'+K[1]+' '+u.d+'р',{al:'right',bp:kb});P(M1,'N'+r,Math.min(...o));P(M1,'P'+r,Math.max(...o))});
  for(let i=U.length;i<NW;i++){const e='“      “       '+L.e.slice(6)+'р ';P(M1,'G'+(14+i),e,{al:'right'});P(M1,'J'+(14+i),e,{al:'right'})}
- if(NT){P(M1,'N14',OD);P(M1,'P14',OD)}
+ if(NT){P(M1,'N14',OD);P(M1,'P14',OD)}if(FD&&OF!=null)P(M1,'N14',OF);
  const z=t=>String(t||'').replace(/^0(\d:)/,'$1')||'     ';P(M1,'N12',tm(z(L.ts||'8:00'),sh(L.s)),{pt:7});P(M1,'P12',tm(z(L.te||'8:00'),sh(L.e)),{pt:7});
  if(U.length){const f=U[0],l=U[U.length-1];P(M1,'O12',tm(z(f.y.t1),sh(f.d)),{pt:8});const nx=/\+$/.test(l.y.t2||'');P(M1,'Q12',tm(z(String(l.y.t2||'').replace(/\+$/,'')),sh(nx?add(l.d,1):l.d)),{pt:8})}
  P(M1,'G'+R26,L.dn);P(M1,'H'+R26,L.dd?sh(L.dd):'');P(M1,'I'+R26,L.bs);P(M1,'J'+R26,L.mk);P(M1,'L'+R26,L.pl);P(M1,'O'+R26,L.gr);P(M1,'P'+R26,L.cg);
  const tn=U.reduce((s,u)=>s+(u.y.tn||0),0);if(tn)P(M1,'Q'+R26,tn);
  // зворотний бік: рядок на кожну поїздку
- let k=0,km=0,tl=0,wmT=0,wlT=0;const nrm=String(no.base).replace('.',','),wu=+((S.warm&&S.warm[c])||0),CAP=W2?34:25;
+ let k=0,km=0,tl=0,wmT=0,wlT=0;const nrm=String(no.base).replace('.',','),wu=+((S.warm&&S.warm[c])||0),CAP=W2?36:24;
  U.forEach(u=>{const sg=[0,1,2,3,4,5].filter(i=>u.r.o[2*i]!=null&&u.r.o[2*i+1]!=null).sort((a,b)=>u.r.o[2*a]-u.r.o[2*b]),rts=(u.y.rt||'').split(/\s*\/\s*/);
-  sg.forEach((m,j)=>{if(k>=(W2?34:25))return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
+  const r0=6+k;sg.forEach((m,j)=>{if(k>=CAP)return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
    const hm=!!u.y.m,mm=hm?(u.y.m[m]||{}):{},T1=hm?mm.t1:(j===0?u.y.t1:''),T2=hm?mm.t2:(j===sg.length-1?u.y.t2:'');P(M2,'A'+r,hm?(mm.rt||''):(rts[j]||rts[0]||''),o8);if(T1)P(M2,'D'+r,tm(T1,dm),{pt:6});if(T2){const nx=/\+$/.test(T2);P(M2,'E'+r,tm(T2.replace(/\+$/,''),nx?add(u.d,1).slice(0,5):dm),{pt:6})}
    P(M2,'H'+r,b-a,o8);P(M2,'I'+r,'Х',o8);P(M2,'J'+r,nrm,o8);P(M2,'K'+r,'/',o8);P(M2,'L'+r,ad>0?'100+':ad<0?'100-':'100=',o8);P(M2,'M'+r,ad?Math.abs(ad)+'%=':'',o8);P(M2,'N'+r,fc(res),{pt:8,al:'right'});P(M2,'P'+r,a+'   -   '+b,{pt:b-a>=0&&String(a+b).length>12?8:9})});
-  const wm=+(u.y.wm)||0;if(wm>0){const wl=wu?wm/60*wu:0;wmT+=wm;wlT+=wl;if(k<CAP){const r=6+k++;P(M2,'A'+r,'Прогрів двигуна',{pt:8});P(M2,'N'+r,fc(wl),{pt:8,al:'right'});P(M2,'O'+r,wm+' хв',{pt:8})}}});
- if(k){P(M2,'A'+(29+O2),'Всього пройдено кілометрів',{pt:8,al:'right'});P(M2,'H'+(29+O2),km,{pt:8});P(M2,'A'+(30+O2),'Всього витрачено ДП',{pt:8,al:'right'});P(M2,'N'+(30+O2),fc(tl+wlT),{pt:8});if(wmT>0){P(M2,'K'+(29+O2),'Всього прогріто',{pt:8,al:'right'});P(M2,'O'+(29+O2),wmT+' хв',{pt:8})}}
+  const wm=+(u.y.wm)||0;if(wm>0){const wl=wu?wm/60*wu:0;wmT+=wm;wlT+=wl;if(6+k>r0)P(M2,'O'+r0,wm+' хв',{pt:8})}});
+ if(FD&&OF!=null)P(M2,'P6',OF+'   -   ',{pt:9});
+ if(k){P(M2,'A'+(30+O2),'Всього:',{pt:8,al:'right'});P(M2,'H'+(30+O2),km,{pt:8});P(M2,'N'+(30+O2),fc(tl+wlT),{pt:8});if(wmT>0)P(M2,'O'+(30+O2),wmT+' хв',{pt:8})}
  // пальне (розділ 1)
- if(NT){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
+ if(FD){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
+   if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+   P(M1,'G'+R29,'ДП');if(b0!=null)P(M1,'I'+R29,fc(b0));P(M1,'O'+R29,nrm+'л/100км')}
+  else if(NT){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
   if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
   const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
   P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));if(fu)P(M1,'L'+R29,fc(b0+fu))}P(M1,'O'+R29,nrm+'л/100км');
   fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
- else if(U.length){const i=rows.indexOf(U[0].r);let b0=null;if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(U[0].r.l||0)+(U[0].r.s||0)-(U[0].r.f||0);
-  const a0=key(U[0].d),a1=key(U[U.length-1].d),fr=rows.filter(x=>key(x.d)>=a0&&key(x.d)<=a1&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
-  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl-wlT))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');if(wlT>0){P(M1,'G'+(R29+1),'Прогрів');P(M1,'N'+(R29+1),fc(wlT));P(M1,'O'+(R29+1),String(wu).replace('.',',')+'л/год')}
-  fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
+ else if(U.length){
+  // «Наявність перед виїздом» — на початок періоду листа; усі заправки періоду йдуть окремими рядками «Отримано»
+  const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||U[0].r,i=rows.indexOf(r0);let b0=null;
+  if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+  const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0),q2=v=>String(Math.round(v*100)/100).replace('.',',');
+  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl-wlT))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');
+  if(wlT>0){P(M1,'G'+(R29+3),'Прогрів');P(M1,'N'+(R29+3),fc(wlT));P(M1,'O'+(R29+3),String(wu).replace('.',',')+'л/год')}
+  const rc=fr.length>4?fr.slice(0,3).concat([{f:fr.slice(3).reduce((s,x)=>s+x.f,0),d:fr[fr.length-1].d}]):fr;
+  rc.forEach((x,j)=>P(M1,'K'+(R29+j),q2(x.f)+'л______'+sh(x.d)))}
  // низ зворотного боку
  P(M2,'A'+(32+O2),[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A'+(34+O2),[B(S1(2,comp(F.check,9)))]);P(M2,'A'+(36+O2),[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
+ const LMX=(pi,a)=>{const m=/^([A-Z]+)(\d+)$/.exec(a);if(!m)return null;let r=+m[2];const T=LMW[pi];if(pi===0){if(OFS&&r>23)r=r<=23+OFS?23:r-OFS;return T[m[1]+r]||null}return T[m[1]+'*']||null};
+ [M1,M2].forEach((M,pi)=>M.forEach(e=>{if(Array.isArray(e[1]))return;const q=LMX(pi,e[0]);if(!q)return;const sx=String(e[1]),o=e[2]||(e[2]={}),p0=o.pt||q[1];let p=p0;while(p>6&&sx.length*p*1.311*(o.bp?.56:.52)>q[0]-6)p-=.5;if(p<p0)o.pt=p}));
  return[M1,M2,{trips:U.length,wm:wmT,wl:wlT}]}
 function letterMaps_(S,L){
   const F=Object.assign({tech:'ст.л-нт Прізвище',ktp:'с-нт Прізвище',instr:'п/п-к Прізвище',chief:'м-р Прізвище',check:'ком. роти ст.л-нт Прізвище'},S.cfg||{});
@@ -350,10 +366,10 @@ function sheet34_(src){
   const b=src.getSheetByName('Бланк2');if(!b)throw new Error('У таблиці немає аркуша «Бланк2»');
   s=b.copyTo(src).setName('Бланк2_34');
   try{
-    let sum=0;for(let r=6;r<=28;r++)sum+=s.getRowHeight(r);
+    let sum=0;for(let r=6;r<=27;r++)sum+=s.getRowHeight(r);
     const h=Math.max(8,Math.round(sum/34));
-    s.insertRowsAfter(28,11);
-    for(let r=29;r<=39;r++)s.getRange(28,1,1,s.getMaxColumns()).copyTo(s.getRange(r,1));
+    s.insertRowsAfter(27,12);
+    for(let r=28;r<=39;r++)s.getRange(27,1,1,s.getMaxColumns()).copyTo(s.getRange(r,1));
     for(let r=6;r<=39;r++)s.setRowHeight(r,h);
     s.getRange(6,1,34,16).setFontSize(7);
     SpreadsheetApp.flush();
@@ -364,15 +380,14 @@ function pdf_(u,b){
   const src=SpreadsheetApp.getActive(),t1=src.getSheetByName('Бланк1'),t2=src.getSheetByName('Бланк2');
   if(!t1||!t2)throw new Error('У таблиці немає аркушів «Бланк1» і «Бланк2»');
   const wd15=String(L.wd)==='1',w2=String(L.w2)==='1',tpl1=wd15?sheet15_(src):t1,tpl2=w2?sheet34_(src):t2;
-  const maps=letterMaps_(S,L),tmp=SpreadsheetApp.create('tmp_pdf_'+Date.now()),id=tmp.getId();
+  const LX=String(b.fd)==='1'?Object.assign({},L,{fd:'1'}):L,maps=letterMaps_(S,LX),tmp=SpreadsheetApp.create('tmp_pdf_'+Date.now()),id=tmp.getId();
   try{
     const cp=[tpl1,tpl2].map((t,i)=>{const c=t.copyTo(tmp);c.setName('Лист'+(i+1));return c});
     tmp.deleteSheet(tmp.getSheets()[0]);
     const un=String((S.cfg&&S.cfg.unit)||'').trim(),LEG_U=String.fromCharCode(1040)+'7035';cp[0].createTextFinder('{unit}').matchCase(true).replaceAllWith(un);if(un&&un!==LEG_U)cp[0].createTextFinder(LEG_U).matchCase(true).replaceAllWith(un);
     const hand=String((S.cfg&&S.cfg.hand)||'')==='1';
     if(un)cp[0].createTextFinder(un).matchCase(true).findAll().forEach(r=>{const rv=r.getRichTextValue(),v=rv?rv.getText():'',j=v.indexOf(un);if(j<0)return;const ts=rv.getTextStyle(j,j+un.length).copy().setBold(true);if(hand)ts.setFontFamily('Caveat');r.setRichTextValue(rv.copy().setTextStyle(j,j+un.length,ts.build()).build())});
-    cp.forEach((sh,i)=>{trim_(sh,i?[w2?47:36,22]:[wd15?37:32,17]);fill_(sh,maps[i],{hand})});
-    if(maps[2]&&maps[2].wm>0){try{cp[1].getRange(29+(w2?11:0),11,1,4).merge()}catch(e){}}
+    cp.forEach((sh,i)=>{trim_(sh,i?[w2?48:36,22]:[wd15?37:32,17]);fill_(sh,maps[i],{hand})});
     SpreadsheetApp.flush();
     const xl=b.fmt==='xlsx',url=xl?('https://docs.google.com/spreadsheets/d/'+id+'/export?format=xlsx'):'https://docs.google.com/spreadsheets/d/'+id+'/export?format=pdf&size=A4&portrait=false&scale=4&gridlines=false&printtitle=false&sheetnames=false&pagenumbers=false&fzr=false&top_margin=0.25&bottom_margin=0.25&left_margin=0.25&right_margin=0.25&horizontal_alignment=CENTER&vertical_alignment=TOP';
     const r=UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
@@ -382,8 +397,35 @@ function pdf_(u,b){
   }finally{try{DriveApp.getFileById(id).setTrashed(true)}catch(e){}}
 }
 
+// ---------- Google OAuth (кожна таблиця має власне прив'язування акаунтів) ----------
+const GOOGLE_CLIENT_ID_='1016577932319-b8gb7d0pir8lgb3ui4uvlu42frhb5m7r.apps.googleusercontent.com';
+function googleMapSheet_(){const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName('_GoogleAuth');if(!sh){sh=ss.insertSheet('_GoogleAuth');sh.getRange(1,1,1,3).setValues([['Google sub','Email','Логін Автопарку']]);sh.setFrozenRows(1);try{sh.hideSheet()}catch(e){}}return sh}
+function googleExchange_(code){
+  const secret=PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_SECRET');if(!secret)throw new Error('Не налаштовано GOOGLE_CLIENT_SECRET у властивостях скрипту');
+  const res=UrlFetchApp.fetch('https://oauth2.googleapis.com/token',{method:'post',payload:{code:String(code||''),client_id:GOOGLE_CLIENT_ID_,client_secret:secret,redirect_uri:'https://carparc7035-a11y.github.io/app/',grant_type:'authorization_code'},muteHttpExceptions:true});
+  const tok=JSON.parse(res.getContentText()||'{}');if(res.getResponseCode()!==200||!tok.id_token)throw new Error('Google не підтвердив вхід: '+(tok.error_description||tok.error||res.getResponseCode()));
+  const vr=UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(tok.id_token),{muteHttpExceptions:true});const id=JSON.parse(vr.getContentText()||'{}');
+  if(vr.getResponseCode()!==200||id.aud!==GOOGLE_CLIENT_ID_||!['accounts.google.com','https://accounts.google.com'].includes(id.iss)||+id.exp*1000<Date.now()||!id.sub||String(id.email_verified)!=='true')throw new Error('Недійсний Google ID token');
+  return{sub:String(id.sub),email:String(id.email||'')};
+}
+function googleAuth_(b){
+  if(b.type==='google'){
+    const g=googleExchange_(b.code),sh=googleMapSheet_(),n=sh.getLastRow()-1,rows=n>0?sh.getRange(2,1,n,3).getValues():[],m=rows.find(r=>String(r[0])===g.sub);
+    if(m){const u=users_().find(x=>x.login===String(m[2]));if(!u)throw new Error('Обліковий запис не знайдено в цій таблиці');return state_(u,mkTok_(u.login));}
+    const ticket=Utilities.getUuid()+Utilities.getUuid();CacheService.getScriptCache().put('gp_'+ticket,JSON.stringify(g),300);return{pair:true,ticket,email:g.email};
+  }
+  if(b.type==='googlePair'){
+    const ticket=String(b.ticket||''),cache=CacheService.getScriptCache(),raw=cache.get('gp_'+ticket);if(!raw)throw new Error('Час прив’язки минув. Повторіть Google-вхід');
+    const g=JSON.parse(raw),login=String(b.login||'').trim(),fk='f_'+login.toLowerCase(),tries=+cache.get(fk)||0;if(tries>=5)throw new Error('Забагато спроб. Зачекайте 10 хвилин');const u=users_().find(x=>x.login.toLowerCase()===login.toLowerCase()&&x.pass!==''&&x.pass===String(b.password||''));
+    if(!u){cache.put(fk,String(tries+1),600);throw new Error('Невірний логін або пароль Автопарку')}cache.remove(fk);
+    const sh=googleMapSheet_(),n=sh.getLastRow()-1,rows=n>0?sh.getRange(2,1,n,3).getValues():[];if(rows.some(r=>String(r[0])===g.sub))throw new Error('Цей Google-акаунт уже прив’язаний');
+    sh.appendRow([g.sub,g.email,u.login]);cache.remove('gp_'+ticket);return state_(u,mkTok_(u.login));
+  }
+}
+
 // ---------- вхід ----------
 function handle_(b){
+  if(b.type==='google'||b.type==='googlePair')return googleAuth_(b);
   if(b.type==='status')return{setup:needsSetup_()};
   if(b.type==='setup')return setup_(b);
   if(b.type==='login'){
