@@ -397,35 +397,8 @@ function pdf_(u,b){
   }finally{try{DriveApp.getFileById(id).setTrashed(true)}catch(e){}}
 }
 
-// ---------- Google OAuth (кожна таблиця має власне прив'язування акаунтів) ----------
-const GOOGLE_CLIENT_ID_='1016577932319-b8gb7d0pir8lgb3ui4uvlu42frhb5m7r.apps.googleusercontent.com';
-function googleMapSheet_(){const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName('_GoogleAuth');if(!sh){sh=ss.insertSheet('_GoogleAuth');sh.getRange(1,1,1,3).setValues([['Google sub','Email','Логін Автопарку']]);sh.setFrozenRows(1);try{sh.hideSheet()}catch(e){}}return sh}
-function googleExchange_(code){
-  const secret=PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_SECRET');if(!secret)throw new Error('Не налаштовано GOOGLE_CLIENT_SECRET у властивостях скрипту');
-  const res=UrlFetchApp.fetch('https://oauth2.googleapis.com/token',{method:'post',payload:{code:String(code||''),client_id:GOOGLE_CLIENT_ID_,client_secret:secret,redirect_uri:'https://carparc7035-a11y.github.io/app/',grant_type:'authorization_code'},muteHttpExceptions:true});
-  const tok=JSON.parse(res.getContentText()||'{}');if(res.getResponseCode()!==200||!tok.id_token)throw new Error('Google не підтвердив вхід: '+(tok.error_description||tok.error||res.getResponseCode()));
-  const vr=UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(tok.id_token),{muteHttpExceptions:true});const id=JSON.parse(vr.getContentText()||'{}');
-  if(vr.getResponseCode()!==200||id.aud!==GOOGLE_CLIENT_ID_||!['accounts.google.com','https://accounts.google.com'].includes(id.iss)||+id.exp*1000<Date.now()||!id.sub||String(id.email_verified)!=='true')throw new Error('Недійсний Google ID token');
-  return{sub:String(id.sub),email:String(id.email||'')};
-}
-function googleAuth_(b){
-  if(b.type==='google'){
-    const g=googleExchange_(b.code),sh=googleMapSheet_(),n=sh.getLastRow()-1,rows=n>0?sh.getRange(2,1,n,3).getValues():[],m=rows.find(r=>String(r[0])===g.sub);
-    if(m){const u=users_().find(x=>x.login===String(m[2]));if(!u)throw new Error('Обліковий запис не знайдено в цій таблиці');return state_(u,mkTok_(u.login));}
-    const ticket=Utilities.getUuid()+Utilities.getUuid();CacheService.getScriptCache().put('gp_'+ticket,JSON.stringify(g),300);return{pair:true,ticket,email:g.email};
-  }
-  if(b.type==='googlePair'){
-    const ticket=String(b.ticket||''),cache=CacheService.getScriptCache(),raw=cache.get('gp_'+ticket);if(!raw)throw new Error('Час прив’язки минув. Повторіть Google-вхід');
-    const g=JSON.parse(raw),login=String(b.login||'').trim(),fk='f_'+login.toLowerCase(),tries=+cache.get(fk)||0;if(tries>=5)throw new Error('Забагато спроб. Зачекайте 10 хвилин');const u=users_().find(x=>x.login.toLowerCase()===login.toLowerCase()&&x.pass!==''&&x.pass===String(b.password||''));
-    if(!u){cache.put(fk,String(tries+1),600);throw new Error('Невірний логін або пароль Автопарку')}cache.remove(fk);
-    const sh=googleMapSheet_(),n=sh.getLastRow()-1,rows=n>0?sh.getRange(2,1,n,3).getValues():[];if(rows.some(r=>String(r[0])===g.sub))throw new Error('Цей Google-акаунт уже прив’язаний');
-    sh.appendRow([g.sub,g.email,u.login]);cache.remove('gp_'+ticket);return state_(u,mkTok_(u.login));
-  }
-}
-
 // ---------- вхід ----------
 function handle_(b){
-  if(b.type==='google'||b.type==='googlePair')return googleAuth_(b);
   if(b.type==='status')return{setup:needsSetup_()};
   if(b.type==='setup')return setup_(b);
   if(b.type==='login'){

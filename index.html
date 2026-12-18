@@ -190,7 +190,6 @@ td.g{color:var(--grn)}td.z{font-weight:700}
 <div id="set"><div class="sheet"><h3>Підключення</h3><div class="sm" style="margin:0 0 8px">Посилання на скрипт (Apps Script Web App):</div><input id="url" placeholder="https://script.google.com/macros/s/.../exec"><div class="btns"><button id="sv">Зберегти й підключити</button><button id="scx" class="sec">Скасувати</button></div></div></div>
 <div id="wz"><div class="sheet"><div id="wzb"></div></div></div>
 <div id="login" class="card"><h2>Вхід</h2>
-<button id="googleLogin" type="button">Увійти через Google</button><div class="sm" style="text-align:center;margin:6px 0 12px">Перший вхід: прив’яжіть Google до свого облікового запису</div>
 <label>Логін</label><input id="lg" autocomplete="username" autocapitalize="off" placeholder="логін">
 <label>Пароль</label><input id="pw" type="password" autocomplete="current-password">
 <button id="go">Увійти</button><button id="demo" class="sec">Демо (без входу)</button><button id="gconn" class="sec">Підключення до таблиці</button><button id="newp" class="sec">＋ Новий користувач (створити свою таблицю)</button></div>
@@ -254,28 +253,6 @@ async function load(){
     if(!d.data)throw new Error(d.error||'невірна відповідь');
     adopt(d);status('Підключено до таблиці ✓');chrome();render();
   }catch(e){status('Помилка: '+e.message,1)}
-}
-const GOOGLE_CLIENT_ID='1016577932319-b8gb7d0pir8lgb3ui4uvlu42frhb5m7r.apps.googleusercontent.com';
-const GOOGLE_REDIRECT='https://carparc7035-a11y.github.io/app/';
-function googleStart(){
-  if(!URL_){showLogin('Спочатку підключіть свою таблицю');return}
-  const a=new Uint8Array(24);crypto.getRandomValues(a);const state=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');
-  ls('gstate',state);ls('gpair','');
-  const q=new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:GOOGLE_REDIRECT,response_type:'code',scope:'openid email profile',state,prompt:'select_account',access_type:'online'});
-  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.toString();
-}
-async function googleReturn(){
-  const q=new URLSearchParams(location.search),code=q.get('code'),state=q.get('state');if(!code)return;
-  history.replaceState({},document.title,GOOGLE_REDIRECT);
-  if(!state||state!==ls('gstate')){ls('gstate','');showLogin('Перевірка входу не пройдена. Спробуйте ще раз.');return}
-  ls('gstate','');if(!URL_){showLogin('Спочатку підключіть свою таблицю');return}
-  try{
-    status('Перевіряємо Google-акаунт…');
-    let r=await post({type:'google',code});
-    if(r.pair){const lg=prompt('Це перший вхід. Введіть свій чинний логін Автопарку:');if(!lg)return showLogin('Прив’язку скасовано');const pw=prompt('Введіть чинний пароль Автопарку:');if(!pw)return showLogin('Прив’язку скасовано');r=await post({type:'googlePair',ticket:r.ticket,login:lg,password:pw});}
-    if(!r.token)throw new Error(r.error||'Не вдалося увійти через Google');
-    TOKEN=r.token;ls('tok',TOKEN);adopt(r);status('Вхід через Google успішний ✓');chrome();render();
-  }catch(e){showLogin('Помилка Google-входу: '+e.message)}
 }
 async function doLogin(){
   const lg=$('#lg').value.trim(),pw=$('#pw').value;if(!lg||!pw)return;
@@ -342,7 +319,7 @@ function carHtml(){
       <div class="sm">Виїзд підставляється автоматично — зазвичай вписуйте лише «Приїзд». Інший вид їзди — виберіть плитку вище.</div>`;
   if(t1s&&!t2s&&!TRIP)h+=`<button class="sec" data-trip="1" style="width:100%;margin-top:6px">＋ ще поїздка (${MODES[mode].toLowerCase()})</button>`;
   const dy=(S.days||[]).find(x=>x.c===n&&x.d===cur)||{},dmm=dayM(dy,n),me=dmm[em],oth=[0,1,2,3,4,5].filter(i=>i!==em&&dmm[i].t1&&dmm[i].t2).map(i=>ICON[i%3]+' '+MODES[i%3]+(i>2?' 2':'')+': '+dmm[i].t1+'–'+dmm[i].t2.replace(/\+$/,' (наст. день)')).join(', ');
-  {const wun=(S.warm||{})[n]||0;if(wun>0||dy.wm)h+=`<h4>🔥 Прогрів двигуна</h4><div class="two" style="align-items:end"><div><label>Прогрів, хв${wun?' · '+r2(wun)+' л/год':''}</label><input id="dwm" inputmode="numeric" value="${num(dy.wm)}" placeholder="0"></div><div><button id="swm" class="sec" style="width:100%;padding:12px">Записати</button></div></div>${dy.wm&&wun?`<div class="sm">Витрата на прогрів: ${r2(dy.wm/60*wun)} л (входить у витрату за день)</div>`:(!wun?'<div class="sm">Вкажіть норму прогріву в налаштуваннях авто</div>':'')}`}
+  {const wun=(S.warm||{})[n]||0;if(wun>0||dy.wm)h+=`<h4>🔥 Прогрів двигуна</h4><div><label>Прогрів, хв${wun?' · '+r2(wun)+' л/год':''}</label><input id="dwm" inputmode="numeric" value="${num(dy.wm)}" placeholder="0"></div>${dy.wm&&wun?`<div class="sm">Витрата на прогрів: ${r2(dy.wm/60*wun)} л (входить у витрату за день)</div>`:(!wun?'<div class="sm">Вкажіть норму прогріву в налаштуваннях авто</div>':'')}`}
   h+=`<h4>Маршрут і час — ${MODES[mode].toLowerCase()}${TRIP?' · поїздка 2':''}</h4><input id="drt" style="font-size:16px" placeholder="Маршрут: звідки — куди" value="${esc(me.rt)}"><div class="two"><div><label>Вибуття</label><input id="dt1" type="time" value="${esc(me.t1)}"></div><div><label>Повернення</label><input id="dt2" type="time" value="${esc(me.t2.replace(/\+$/,''))}"></div></div><label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input id="dnx" type="checkbox" style="width:auto;margin:0"${/\+$/.test(me.t2)?' checked':''}> Повернення наступного дня</label>${oth?`<div class="sm">Уже зайнято: ${esc(oth)}. Час не може перетинатися.</div>`:''}<div class="two"><div><label>Вантаж (якщо був)</label><input id="dcg" style="font-size:16px" value="${esc(dy.cg||'')}"></div><div><label>Маса, т</label><input id="dtn" inputmode="decimal" value="${num(dy.tn)}"></div></div><div class="btns">${(a0!=null&&b0!=null)||me.rt||me.t1||me.t2?'<button id="sseg" class="okb">✓ Збережено</button>':'<button id="sseg">Зберегти</button>'}</div>${(a0!=null||b0!=null||me.rt||me.t1||me.t2)?'<button id="dtrip" class="sec" style="width:100%;margin-top:8px">🗑 Видалити поїздку</button>':''}`;
   if(row.r===(S.data[n][0]||{}).r&&adm())h+=`<h4>Стартовий залишок, л</h4><div class="two"><div><input id="stv" inputmode="decimal" value="${num(row.l)}"></div><div><button id="sst" class="sec" style="width:100%;padding:12px">Записати</button></div></div>`;
   h+=!row.k.some(x=>x!=null)?'</div>':`<h4>Витрата по режимах</h4><table class="sum">`+
@@ -385,7 +362,7 @@ function delTrip(btn){const row=rowOf(sel);if(!row)return;
  const em=mode+3*TRIP,a0=row.o[2*em],b0=row.o[2*em+1],ops=[],dy=(S.days||[]).find(x=>x.c===sel&&x.d===cur)||{},m=dayM(dy,sel);
  m[em]={rt:'',t1:'',t2:''};const g=aggDay(m,sel);
  if(a0!=null||b0!=null)ops.push({type:'seg',car:sel,row:row.r,d:cur,mode:em,a:null,b:null});
- ops.push({type:'day',car:sel,d:cur,rt:g.rt,t1:g.t1,t2:g.t2,m,cg:dy.cg||'',tn:dy.tn==null?null:dy.tn});
+ ops.push({type:'day',car:sel,d:cur,rt:g.rt,t1:g.t1,t2:g.t2,m,cg:dy.cg||'',tn:dy.tn==null?null:dy.tn,wm:dy.wm==null?'':dy.wm});
  TRIP=0;TRIPNEW=0;send(ops)}
 function saveAll(btn){const row=rowOf(sel);if(!row)return;
   const em=mode+3*TRIP,sb=obv(),a0=row.o[2*em],b0=row.o[2*em+1],ops=[],dy=(S.days||[]).find(x=>x.c===sel&&x.d===cur)||{},m=dayM(dy,sel),old=m[em];
@@ -394,10 +371,10 @@ function saveAll(btn){const row=rowOf(sel);if(!row)return;
   if(sb){const a=parse($('#oa').value),b=parse(sb);if(a==null||Number.isNaN(a)||Number.isNaN(b))return status('Впишіть значення одометра',1);if(b<a)return status('Приїзд менший за виїзд',1);ops.push({type:'seg',car:sel,row:row.r,d:cur,mode:em,a,b})}
   else if(had)ops.push({type:'seg',car:sel,row:row.r,d:cur,mode:em,a:null,b:null});
   if(((!sb&&had)||(emp&&wasS))&&btn.dataset.ok!=='1'){btn.dataset.ok='1';btn.className='red';btn.textContent='Точно видалити?';setTimeout(()=>{if(btn.isConnected&&btn.dataset.ok==='1'){btn.dataset.ok='';btn.className='';btn.textContent='Зберегти'}},4000);return}
-  const er=chkTimes(m);if(er)return status(er,1);const tn=parse($('#dtn').value);if(Number.isNaN(tn))return status('Некоректна маса',1);const g=aggDay(m,sel);
-  ops.push({type:'day',car:sel,d:cur,rt:g.rt,t1:g.t1,t2:g.t2,m,cg:$('#dcg').value.trim(),tn});send(ops)}
+  const er=chkTimes(m);if(er)return status(er,1);const tn=parse($('#dtn').value);if(Number.isNaN(tn))return status('Некоректна маса',1);const wm=readWm(dy);if(wm===false)return;const g=aggDay(m,sel);
+  ops.push({type:'day',car:sel,d:cur,rt:g.rt,t1:g.t1,t2:g.t2,m,cg:$('#dcg').value.trim(),tn,wm});send(ops)}
 document.addEventListener('input',e=>{if(e.target.id==='oa'){const b=$('#ob');if(b){const old=b.dataset.auto||'',v=b.value.trim();if(v===''||v===old){const p=odoPfx(parse(e.target.value));b.value=p;b.dataset.auto=p}}}});
-document.addEventListener('input',e=>{if(['oa','ob','drt','dt1','dt2','dcg','dtn','dnx'].includes(e.target.id)){const b=$('#sseg');if(b&&b.dataset.ok!=='1'){b.className='';b.textContent='Зберегти'}}});
+document.addEventListener('input',e=>{if(['oa','ob','drt','dt1','dt2','dcg','dtn','dnx','dwm'].includes(e.target.id)){const b=$('#sseg');if(b&&b.dataset.ok!=='1'){b.className='';b.textContent='Зберегти'}}});
 function saveSeg(clear){
   const row=rowOf(sel);if(!row)return;
   let a=null,b=null;
@@ -461,7 +438,7 @@ document.addEventListener('change',e=>{if(e.target.id!=='nlc'||!$('#lmk'))return
   set('mk',P.mk||c);set('pl',(S.plates||{})[c]||P.pl);if(P.n){set('dr',P.dr);set('st',P.st);set('rt',P.rt);set('gr',P.gr);set('cg',P.cg)}});
 $('#sv').onclick=()=>{URL_=$('#url').value.trim();ls('url',URL_);$('#set').style.display='none';load()};
 $('#sub').textContent='Облік пального · '+new Date().toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'});
-$('#go').onclick=doLogin;$('#googleLogin').onclick=googleStart;$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});googleReturn();
+$('#go').onclick=doLogin;$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
 // ---- Дорожній лист ----
 const UNIT='',toD=s=>{const[a,b,c]=s.split('.');return new Date(+c,+b-1,+a)},fD=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();
 const add=(s,n)=>{const d=toD(s);d.setDate(d.getDate()+n);return fD(d)},r2=x=>x==null?'':(Math.round(x*100)/100).toLocaleString('uk-UA');
@@ -475,13 +452,12 @@ function chkTimes(m){const iv=[],nm=i=>MODES[i%3]+(i>2?' 2':'');for(let i=0;i<m.
   iv.sort((x,y)=>x[0]-y[0]);for(let k=1;k<iv.length;k++)if(iv[k][0]<=iv[k-1][1]){const p=iv[k-1];return 'Час «'+nm(iv[k][2])+'» перетинається з «'+nm(p[2])+'» ('+hhmm(p[0])+'–'+hhmm(p[1]%1440)+'). Початок — не раніше '+hhmm((p[1]+1)%1440)}return ''}
 function aggDay(m,c){const r=(S.data[c]||[]).find(x=>x.d===cur),o=r?r.o:[],big=1e12,idx=[0,1,2,3,4,5].filter(i=>m[i].rt||m[i].t1||m[i].t2).sort((a,b)=>((o[2*a]!=null?o[2*a]:big)-(o[2*b]!=null?o[2*b]:big))||((tmin(m[a].t1)||0)-(tmin(m[b].t1)||0)));
   const s=idx.map(i=>tmin(m[i].t1)).filter(x=>x!=null),e=idx.map(i=>tend(m[i].t2)).filter(x=>x!=null),mx=e.length?Math.max(...e):null;return{rt:idx.map(i=>m[i].rt).filter(Boolean).join(' / '),t1:s.length?hhmm(Math.min(...s)):'',t2:mx==null?'':hhmm(mx%1440)+(mx>=1440?'+':'')}}
+// прогрів: береться з поля, якщо воно є на екрані, інакше лишається збережене значення
+function readWm(dy){const f=$('#dwm');if(!f)return dy.wm==null?'':dy.wm;const v=parse(f.value);if(Number.isNaN(v)||(v!=null&&(v<0||v>1440))){status('Некоректний час прогріву (0–1440 хв)',1);return false}return v==null?'':Math.round(v)}
 function saveDay(){const tn=parse($('#dtn').value);if(Number.isNaN(tn))return status('Некоректна маса',1);
   const dy=(S.days||[]).find(x=>x.c===sel&&x.d===cur)||{},m=dayM(dy,sel);m[mode]={rt:$('#drt').value.trim(),t1:$('#dt1').value,t2:$('#dt2').value};
-  const er=chkTimes(m);if(er)return status(er,1);const g=aggDay(m,sel);
-  send([{type:'day',car:sel,d:cur,rt:g.rt,t1:g.t1,t2:g.t2,m,cg:$('#dcg').value.trim(),tn,wm:dy.wm==null?'':dy.wm}])}
-function saveWarm(){const wm=parse($('#dwm').value);if(Number.isNaN(wm)||(wm!=null&&(wm<0||wm>1440)))return status('Некоректний час прогріву (0–1440 хв)',1);
-  const dy=(S.days||[]).find(x=>x.c===sel&&x.d===cur)||{};send([{type:'day',car:sel,d:cur,rt:dy.rt||'',t1:dy.t1||'',t2:dy.t2||'',m:dy.m||null,cg:dy.cg||'',tn:dy.tn==null?null:dy.tn,wm:wm==null?'':Math.round(wm)}])}
-document.addEventListener('click',e=>{if(e.target.closest('#swm'))saveWarm()});
+  const er=chkTimes(m);if(er)return status(er,1);const wm=readWm(dy);if(wm===false)return;const g=aggDay(m,sel);
+  send([{type:'day',car:sel,d:cur,rt:g.rt,t1:g.t1,t2:g.t2,m,cg:$('#dcg').value.trim(),tn,wm}])}
 let LV={v:'cars',c:null};
 const plL=n=>n%10===1&&n%100!==11?'лист':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'листи':'листів';
 function openLet(pref){EDIT=false;
@@ -1274,29 +1250,31 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-tg]'
 function drawSet(){
   const v=SV.v,B=$('#cmb'),pls=S.plates||{},lg=DEMO?CLg():(S.logos||{}),th=ls('theme')||'auto',vw=ls('view')||'auto',I=(id,x)=>`<button class="ir" ${id}>${x}</button>`;
   $('#sback').style.display=v==='root'?'none':'';
-  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',gen:'Генератор',genadd:'Новий генератор',cfg:'Дані для листів',tg:'Telegram-сповіщення',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
+  $('#stt').textContent=({root:'Налаштування',car:S.cars[SV.i]||'Авто',add:'Нове авто',gen:'Генератор',genadd:'Новий генератор',cfg:'Дані для листів',fleet:'Налаштування автопарку',tg:'Telegram-сповіщення',users:'Користувачі',uedit:'Користувач',to:'ТО',toc:TOC,tok:'Види ТО · '+TOC,tol:'Записати ТО · '+TOC})[v]||'Налаштування';
   let h='<div class="sw">';
   if(v==='root'){
     const nm=(S.user||'Користувач').replace(/\s*\(.*$/,'')||'Користувач';
     h+=`<div class="prof"><div class="av">${esc(nm.trim().charAt(0).toUpperCase()||'?')}</div><div><b>${esc(nm)}</b><small>${adm()?'Адміністратор':S.role==='viewer'?'Глядач':'Водій'}${DEMO?' · демо':''}</small></div></div>`;
     h+=`<div class="gh">Вигляд</div><div class="ig pad"><label style="margin-top:10px">Тема</label><div class="seg">${[['auto','Авто'],['light','Світла'],['dark','Темна']].map(([k,t])=>`<button data-theme="${k}" class="${th===k?'on':''}">${t}</button>`).join('')}</div><label>Режим екрана</label><div class="seg">${[['auto','Авто'],['phone','Телефон'],['pc','ПК']].map(([k,t])=>`<button data-view="${k}" class="${vw===k?'on':''}">${t}</button>`).join('')}</div><div class="sm" style="margin:6px 2px 4px">Режим ПК на телефоні потребує горизонтального положення.</div></div>`;
+    const fsub=S.cars.length+' авто'+(S.gens?' · генераторів: '+S.gens.length:'');
+    h+=`<div class="gh">Автопарк</div><div class="ig">`+(adm()?`<button class="ir" data-sgo="fleet"><span class="rt">🚛 Налаштування автопарку<small>${fsub}</small></span><span class="chev">›</span></button>`:'')+`<button class="ir" data-sgo="to"><span class="rt">🔧 ТО<small>Останнє й наступне ТО авто та генератора</small></span><span class="chev">›</span></button></div>`;
     if(adm()){
-      h+=`<div class="gh">Автопарк</div><div class="ig">`+S.cars.map((c,k)=>`<button class="ir" data-sedit="${k}"><span class="sl">${logo(c,k)}</span><span class="rt">${esc(c)}<small>${pls[c]?esc(pls[c])+' · ':''}${fuelOf(c)?esc(fuelOf(c))+' · ':''}${tankOf(c)?'бак '+r2(tankOf(c))+' л · ':''}норма ${r2(norm(c).base)} л/100 км</small></span><span class="chev">›</span></button>`).join('')+
+      h+=`<div class="gh">Документи та сповіщення</div><div class="ig"><button class="ir" data-sgo="cfg"><span class="rt">Дані для листів<small>Частина, підписи, посади</small></span><span class="chev">›</span></button><button class="ir" data-sgo="tg"><span class="rt">✈️ Telegram<small>Щоденний звіт про залишки пального</small></span><span class="chev">›</span></button></div>`;
+      if(S.users&&S.users.length)h+=`<div class="gh">Доступи</div><div class="ig"><button class="ir" data-sgo="users"><span class="rt">Користувачі та доступи<small>${S.users.length} облікових записів</small></span><span class="chev">›</span></button></div>`;
+    }
+    h+=`<div class="gh">Підключення</div><div class="ig"><button class="ir" data-sgo="conn"><span class="rt">Посилання на скрипт<small>${DEMO?'демо-режим':(URL_?'підключено':'не вказано')}</small></span><span class="chev">›</span></button><button class="ir acc" data-sgo="ref"><span class="rt">Оновити дані з таблиці</span></button></div>`;
+    if(DEMO)h+=`<div class="gh">Демо</div><div class="ig"><button class="ir" data-sgo="demo"><span class="rt">Режим: ${window.DEMO_DRV?'водій':'адміністратор'}<small>Натисніть, щоб перемкнути</small></span></button></div>`;
+    h+=`<div class="gh"></div><div class="ig"><button class="ir dng" id="slogout"><span class="rt">Вийти</span></button></div>`;
+    if(adm())h+=`<div class="foot">Користувачів і їхні доступи можна змінювати в розділі «Користувачі» (або в аркуші «Користувачі» таблиці).</div>`;
+  }else if(v==='fleet'){
+    if(!adm()){SV={v:'root',i:0};return drawSet()}
+      h+=`<div class="gh">Автомобілі</div><div class="ig">`+S.cars.map((c,k)=>`<button class="ir" data-sedit="${k}"><span class="sl">${logo(c,k)}</span><span class="rt">${esc(c)}<small>${pls[c]?esc(pls[c])+' · ':''}${fuelOf(c)?esc(fuelOf(c))+' · ':''}${tankOf(c)?'бак '+r2(tankOf(c))+' л · ':''}норма ${r2(norm(c).base)} л/100 км</small></span><span class="chev">›</span></button>`).join('')+
         `<button class="ir acc" data-sgo="add"><span class="rt">＋ Додати авто</span></button></div>`;
       if(S.gens){h+=`<div class="gh">Генератори</div><div class="ig">`+S.gens.map((g,k)=>{const a=[g.brand,g.engine?'двигун № '+g.engine:'',g.fuel,g.tank?'бак '+r2(g.tank)+' л':'',g.gk?'норма '+r2(g.gk)+' л/год':''].filter(Boolean);
         return `<button class="ir" data-sgen="${k}"><span class="sl"><span style="font-size:28px">⚡</span></span><span class="rt">${esc(g.name)}<small>${a.length?esc(a.join(' · ')):'дані не заповнено'}</small></span><span class="chev">›</span></button>`}).join('')+
         `<button class="ir acc" data-sgo="genadd"><span class="rt">＋ Додати генератор</span></button></div>`}
-      if(S.users&&S.users.length)h+=`<div class="gh">Користувачі</div><div class="ig"><button class="ir" data-sgo="users"><span class="rt">Користувачі та доступи<small>${S.users.length} облікових записів</small></span><span class="chev">›</span></button></div>`;
-      h+=`<div class="gh">Сповіщення</div><div class="ig"><button class="ir" data-sgo="tg"><span class="rt">✈️ Telegram<small>Щоденний звіт про залишки пального</small></span><span class="chev">›</span></button></div>`;
-      h+=`<div class="gh">Листи</div><div class="ig"><button class="ir" data-sgo="cfg"><span class="rt">Дані для листів<small>Частина, підписи, посади</small></span><span class="chev">›</span></button></div>`;
-    }
-    h+=`<div class="gh">Обслуговування</div><div class="ig"><button class="ir" data-sgo="to"><span class="rt">🔧 ТО<small>Останнє й наступне ТО авто та генератора</small></span><span class="chev">›</span></button></div>`;
-    h+=`<div class="gh">Підключення</div><div class="ig"><button class="ir" data-sgo="conn"><span class="rt">Посилання на скрипт<small>${DEMO?'демо-режим':(URL_?'підключено':'не вказано')}</small></span><span class="chev">›</span></button><button class="ir acc" data-sgo="ref"><span class="rt">Оновити дані з таблиці</span></button></div>`;
-    if(DEMO)h+=`<div class="gh">Демо</div><div class="ig"><button class="ir" data-sgo="demo"><span class="rt">Режим: ${window.DEMO_DRV?'водій':'адміністратор'}<small>Натисніть, щоб перемкнути</small></span></button></div>`;
-    h+=`<div class="gh"></div><div class="ig"><button class="ir dng" id="slogout"><span class="rt">Вийти</span></button></div>`;
-    h+=`<div class="foot">Користувачів і їхні доступи можна змінювати в розділі «Користувачі» (або в аркуші «Користувачі» таблиці).</div>`;
   }else if(v==='car'){
-    const c=S.cars[SV.i];if(!c){SV={v:'root',i:0};return drawSet()}
+    const c=S.cars[SV.i];if(!c){SV={v:'fleet',i:0};return drawSet()}
     h+=`<div class="card carhead" style="margin-bottom:12px"><div class="lg">${logo(c,SV.i)}</div><div class="nm"><h3>${esc(c)}</h3></div></div>`+
       `<div class="card"><label style="margin-top:0">Номерний знак</label><input id="ep" value="${esc(pls[c]||'')}"><label>Вид пального</label><input id="efu" list="fuels" value="${esc(fuelOf(c))}" placeholder="напр. Дизель"><label>Прогрів, л на годину</label><input id="ewu" inputmode="decimal" value="${num((S.warm||{})[c]||null)}" placeholder="напр. 2"><label>Об'єм бака, л</label><input id="et" inputmode="decimal" value="${num(tankOf(c)||null)}" placeholder="напр. 80">${normBox('e',norm(c).base,norm(c).adj)}<div class="btns"><button data-ssave="${SV.i}">Зберегти</button></div></div>`+
       `<div class="gh">Логотип</div><div class="ig"><button class="ir acc" data-slogo="${SV.i}"><span class="rt">Обрати зображення…</span></button>${lg[c]?`<button class="ir" data-sreset="${SV.i}"><span class="rt">Скинути логотип</span></button>`:''}</div>`+
@@ -1321,7 +1299,7 @@ function drawSet(){
       `<label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="cfh" type="checkbox" style="width:auto;margin:0"${String(F.hand||'')==='1'?' checked':''}> Рукописний шрифт у бланку</label>`+
       `<div class="sm">Ці дані підставляються в усі листи. Змінюйте, якщо вони змінились.</div><div class="btns"><button id="scfg">Зберегти</button></div></div>`;
   }
-  else if(v==='gen'||v==='genadd'){const E=v==='gen'&&S.gens?S.gens[SV.i]:null;if(v==='gen'&&!E){SV={v:'root',i:0};return drawSet()}
+  else if(v==='gen'||v==='genadd'){const E=v==='gen'&&S.gens?S.gens[SV.i]:null;if(v==='gen'&&!E){SV={v:'fleet',i:0};return drawSet()}
     h+=`<div class="card"><label style="margin-top:0">Назва генератора</label><input id="gnm" value="${esc(E?E.name:'')}" placeholder="напр. Генератор 1"><label>Марка генератора</label><input id="gbr" value="${esc(E?E.brand:'')}" placeholder="напр. Honda EU30i"><label>Номер двигуна</label><input id="gdv" value="${esc(E?E.engine:'')}" placeholder="напр. EA7-1234567"><label>Вид пального</label><select id="gfu" style="width:100%">${(()=>{const cur=E?E.fuel:'',L=['Бензин (АБ)','Дизель (ДП)'];if(cur&&!L.includes(cur))L.push(cur);return L.map(x=>'<option'+((cur||L[0])===x?' selected':'')+'>'+esc(x)+'</option>').join('')})()}</select><label>Об'єм бака, л</label><input id="gtk" inputmode="decimal" value="${num(E?(E.tank||null):null)}" placeholder="напр. 13"><label>Норма витрати, л на годину</label><input id="gnr" inputmode="decimal" value="${num(E?(E.gk||null):null)}" placeholder="напр. 1,2"><label>Стартовий залишок, л</label><input id="gst0" inputmode="decimal" value="${E?num(E.st||0):'0'}"><label>Стартовий залишок масла, л</label><input id="goil" inputmode="decimal" value="${E?num(E.oil0||0):'0'}"><div class="btns"><button id="gensave">${E?'Зберегти':'Додати генератор'}</button></div><div class="sm" style="margin-top:8px">Норма (л/год) перераховує витрату й залишок у звітах генератора.</div></div>${E?`<div class="gh"></div><div class="ig"><button class="ir dng" data-gdel="${SV.i}"><span class="rt">Видалити генератор</span></button></div>`:''}`;
   }
   if(v==='car'||v==='add'||v==='gen'||v==='genadd')h+='<datalist id="fuels"><option value="Бензин А-95"><option value="Бензин А-92"><option value="Дизель"><option value="Газ (LPG)"><option value="Газ/бензин"></datalist>';
@@ -1337,7 +1315,7 @@ document.addEventListener('click',async e=>{
   const gd=e.target.closest('[data-gdel]');
   if(gd&&S){const g=S.gens&&S.gens[+gd.dataset.gdel];if(!g)return;
     if(gd.dataset.ok!=='1'){gd.dataset.ok='1';gd.querySelector('.rt').textContent='Точно? Зникнуть усі записи генератора';setTimeout(()=>{if(gd.isConnected){gd.dataset.ok='';gd.querySelector('.rt').textContent='Видалити генератор'}},4000);return}
-    SV={v:'root',i:0};GI=0;ls('gi','');await cmSend({type:'gendel',g:g.name});pickGen();render();drawSet();return}
+    SV={v:'fleet',i:0};GI=0;ls('gi','');await cmSend({type:'gendel',g:g.name});pickGen();render();drawSet();return}
   const gb=e.target.closest('#gensave');if(!gb||!S)return;
   const E=SV.v==='gen'&&S.gens?S.gens[SV.i]:null,name=$('#gnm').value.trim(),brand=$('#gbr').value.trim(),engine=$('#gdv').value.trim(),fuel=$('#gfu').value.trim(),
     tk=parse($('#gtk').value),gk=parse($('#gnr').value),gs=parse($('#gst0').value),oil=parse($('#goil').value);
@@ -1348,7 +1326,7 @@ document.addEventListener('click',async e=>{
   if(Number.isNaN(gs))return alert('Некоректний стартовий залишок');
   if(Number.isNaN(oil)||(oil!=null&&oil<0))return alert('Некоректний залишок масла');
   const p={type:E?'genset':'genadd',name,brand,engine,fuel,tank:tk||0,gk:gk||0,start:gs==null?0:gs,oil0:oil==null?0:oil};if(E)p.g=E.name;
-  SV={v:'root',i:0};await cmSend(p);
+  SV={v:'fleet',i:0};await cmSend(p);
   const ix=(S.gens||[]).findIndex(x=>x.name===name);if(ix>=0){GI=ix;ls('gi',String(ix));pickGen();render()}
   drawSet();$('#cmg').scrollTop=0;
 });
@@ -1358,7 +1336,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='scx'){$('#set').style.display='none';return}
   if(!S)return;
   const top=()=>{$('#cmg').scrollTop=0},root=()=>{SV={v:'root',i:0}};
-  if(t.id==='sback'){if(SV.v==='uedit')SV={v:'users',i:0};else if(SV.v==='toc')SV={v:'to',i:0};else if(SV.v==='tok'||SV.v==='tol')SV={v:'toc',i:0};else root();drawSet();top()}
+  if(t.id==='sback'){if(SV.v==='uedit')SV={v:'users',i:0};else if(SV.v==='toc')SV={v:'to',i:0};else if(SV.v==='tok'||SV.v==='tol')SV={v:'toc',i:0};else if(['car','add','gen','genadd'].includes(SV.v))SV={v:'fleet',i:0};else root();drawSet();top()}
   else if(d.theme!==undefined){applyTheme(d.theme);drawSet()}
   else if(d.sedit!==undefined){SV={v:'car',i:+d.sedit};drawSet();top()}
   else if(d.sgo!==undefined){const g=d.sgo;
@@ -1368,21 +1346,21 @@ document.addEventListener('click',async e=>{
     if(t.dataset.ok!=='1'){t.dataset.ok='1';t.querySelector('.rt').textContent='Точно вийти?';setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.querySelector('.rt').textContent='Вийти'}},3000);return}
     TOKEN='';ls('tok','');HOME='list';showLogin()}
   else if(d.ssave!==undefined){const c=S.cars[+d.ssave],n=readNorm('e');if(!n)return;const tk=readTank('#et');if(tk===null)return;const fu=(($('#efu')||{}).value||'').trim();setFuelOf(c,fu);const wu=parse($('#ewu').value);if(Number.isNaN(wu)||(wu!=null&&wu<0)){alert('Некоректна норма прогріву');return}
-    root();await cmSend({type:'carset',car:c,rates:n.rates,base:n.base,adj:n.adj,plate:$('#ep').value.trim(),tank:tk,fuel:fu,wu:wu||0})}
+    SV={v:'fleet',i:0};await cmSend({type:'carset',car:c,rates:n.rates,base:n.base,adj:n.adj,plate:$('#ep').value.trim(),tank:tk,fuel:fu,wu:wu||0})}
   else if(d.slogo!==undefined){const c=S.cars[+d.slogo],f=document.createElement('input');f.type='file';f.accept='image/*';
     f.onchange=async()=>{if(!f.files[0])return;try{await saveLogo(c,await readLogo(f.files[0]))}catch(x){alert(x.message)}};f.click()}
   else if(d.sreset!==undefined){saveLogo(S.cars[+d.sreset],'')}
   else if(d.sdel!==undefined){const c=S.cars[+d.sdel];
     if(S.cars.length<2)return alert('Не можна видалити останнє авто');
     if(t.dataset.ok!=='1'){t.dataset.ok='1';t.querySelector('.rt').textContent='Точно? Зникнуть дані й листи';setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.querySelector('.rt').textContent='Видалити авто'}},4000);return}
-    if(DEMO)setLogo(c,null);root();await cmSend({type:'cardel',car:c})}
+    if(DEMO)setLogo(c,null);SV={v:'fleet',i:0};await cmSend({type:'cardel',car:c})}
   else if(t.id==='cadd'){
     const c=$('#cn').value.trim(),st=parse($('#cs').value||'0');
     if(!c)return alert('Впишіть назву авто');
     if(S.cars.some(x=>x.toLowerCase()===c.toLowerCase()))return alert('Авто з такою назвою вже є');
     if(Number.isNaN(st)||st==null)return alert('Впишіть початковий залишок');const n=readNorm('n');if(!n)return;const tk=readTank('#nt');if(tk===null)return;
     const fl=$('#cf').files[0];let lg='';if(fl){try{lg=await readLogo(fl)}catch(x){return alert(x.message)}}
-    const fu=(($('#nfu')||{}).value||'').trim();root();await cmSend({type:'caradd',car:c,start:st,rates:n.rates,base:n.base,adj:n.adj,plate:$('#cp').value.trim(),tank:tk,img:lg,fuel:fu,wu:(parse($('#nwu')?$('#nwu').value:'')||0)});if(S.cars.includes(c))setFuelOf(c,fu);if(DEMO&&lg&&S.cars.includes(c)){setLogo(c,lg);drawCm()}}
+    const fu=(($('#nfu')||{}).value||'').trim();SV={v:'fleet',i:0};await cmSend({type:'caradd',car:c,start:st,rates:n.rates,base:n.base,adj:n.adj,plate:$('#cp').value.trim(),tank:tk,img:lg,fuel:fu,wu:(parse($('#nwu')?$('#nwu').value:'')||0)});if(S.cars.includes(c))setFuelOf(c,fu);if(DEMO&&lg&&S.cars.includes(c)){setLogo(c,lg);drawCm()}}
   else if(d.uedit!==undefined){SV={v:'uedit',i:+d.uedit};drawSet();top()}
   else if(d.uacc!==undefined){const[i,j]=d.uacc.split('|').map(Number),u=S.users[i],nc=S.cars.length,gn=j>=nc,c=gn?(S.gens?(S.gens[j-nc]||{}).name:'Генератор'):S.cars[j];if(c)await cmSend(gn&&S.gens?{type:'useracc',login:u.login,gname:c,on:!ugOn(u,c)}:{type:'useracc',login:u.login,car:c,on:!(gn?u.gen:u.cl.includes(c))})}
   else if(t.id==='upv'){const p=$('#up');p.type=p.type==='password'?'text':'password'}
@@ -1495,14 +1473,6 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc]
   else if(d.tokd!==undefined){if(t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Точно?';return}await send([{type:'tokind',c:TOC,r:+d.tokd,del:1}]);drawSet()}
   else if(d.told!==undefined){if(t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Точно?';return}await send([{type:'tolog',c:TOC,r:+d.told,del:1}]);drawSet()}
   else if(t.id==='tolsave'){const o=parse($('#tl_o').value);await send([{type:'tolog',c:TOC,k:$('#tl_k').value,d:$('#tl_d').value.trim(),o:o==null||Number.isNaN(o)?null:o,n:$('#tl_n').value.trim()}]);if($('#st').className!=='err')go('toc');else drawSet()}});
-// ---- анекдоти ----
-(function(){const J=['— Товаришу сержанте, можна питання? — Можна. Відповідь: «Так точно».','Солдат спить — служба йде. Солдат не спить — служба все одно йде, тільки повільніше.','Найшвидше в армії поширюється не наказ, а чутка про відпустку.','«Копати від паркану і до обіду» — найточніший військовий таймер.','Старшина: «Кругле — носити, квадратне — котити. Питання є? Питань немає!»','— Чому трава зелена? — Бо старшина ще не наказав пофарбувати.','Дорожній лист без жодної помилки. Жанр — фантастика.','Пальне закінчується рівно тоді, коли до заправки «ще трішки».','Найкращий двигун — той, що завівся з першого разу при командирі.','Механік-водій: «Не стукає — значить, ти погано слухав».','ТО — єдиний день, коли машина отримує більше уваги, ніж ти.','У наряді за добу дізнаєшся, скільки насправді годин у сутках.','— Скільки треба солдатів, щоб вкрутити лампочку? — Один. І ще двоє, щоб доповісти.','Командир сказав «швидко» — значить, на вчора.','Вільний час в армії — як єдиноріг: усі чули, ніхто не бачив.','Одометр не бреше. Бреше той, хто забув його записати.'];
- function show(){if(!S||ls('jkt')&&Date.now()-(+ls('jkt'))<4*36e5)return;const i=(+ls('jki')||0)%J.length,b=document.createElement('div');
-  b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:80;background:var(--card,#fff);color:inherit;border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:12px 40px 12px 14px;font-size:15px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.18)';
-  b.innerHTML='😄 '+esc(J[i])+'<button style="position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border:0;background:none;font-size:18px;color:inherit" aria-label="Закрити">✕</button>';
-  b.onclick=()=>{ls('jki',String(i+1));ls('jkt',String(Date.now()));b.remove()};document.body.appendChild(b)}
- setTimeout(show,4000)})();
-
 // ---- Звіти: період, звіт по пальному, PDF ----
 (function(){let HP=null;const D=/^\d\d\.\d\d\.\d{4}$/;
 function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');const rd=e=>{const v=e?e.value.trim():'';if(/^\d{4}-\d\d-\d\d$/.test(v)){const q=v.split('-');return q[2]+'.'+q[1]+'.'+q[0]}return D.test(v)?v:null},a=rd(f),b=rd(t);if(a)HP.f=a;if(b)HP.t=b;return HP}
