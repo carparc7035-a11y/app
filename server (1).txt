@@ -1,0 +1,822 @@
+/** Автопарк — сервер на Google Apps Script. Вставити в Розширення → Apps Script. Облік кожного авто — на окремому листі. */
+const TZ='Europe/Kyiv';
+const TAB={u:'Користувачі',c:'Авто',d:'Дні',l:'Листи',s:'Налаштування',g:'Журнал генератора'};
+// Облік кожного авто — на окремому листі «Облік · <назва авто>» (колонки: Авто | Дата | 6 показників одометра | Заправка, л)
+const ACC_PRE='Облік · ',LEG='Облік',LEGN='Облік (архів)';
+const ACC_HEAD=['Авто','Дата','Виїзд (місто)','Приїзд (місто)','Виїзд (траса)','Приїзд (траса)','Виїзд (бездоріжжя)','Приїзд (бездоріжжя)','Заправка, л'];
+const ACC_H2=['Виїзд 2 (місто)','Приїзд 2 (місто)','Виїзд 2 (траса)','Приїзд 2 (траса)','Виїзд 2 (бездоріжжя)','Приїзд 2 (бездоріжжя)'];
+function acc15_(s){if(s.getMaxColumns()<15)s.insertColumnsAfter(s.getMaxColumns(),15-s.getMaxColumns());if(String(s.getRange(1,10).getValue()).trim()==='')s.getRange(1,10,1,6).setValues([ACC_H2]).setFontWeight('bold');return s}
+const asn_=car=>(ACC_PRE+String(car).replace(/[:\\\/?*\[\]]/g,'-')).slice(0,100);
+const ash_=car=>SpreadsheetApp.getActive().getSheetByName(asn_(car));
+const LET=['n','c','s','e','dr','st','rt','dn','dd','bs','mk','pl','gr','cg','ts','te','dy','nt','od','wd','w2'];
+const LET_H=['Номер листа','Авто','Вибуття по наряду','Прибуття по наряду','Водій','Старший машини','Маршрут','Номер документа','Дата документа','Підстава','Марка','Номерний знак','Група експлуатації','Вантаж','Час вибуття по наряду','Час прибуття по наряду','Дні поїздок','Авто не виїжджало','Останній одометр','Бланк на 15 днів','2 сторінка: 34 рядки'];
+function lsh_(){const s=sh_('l');if(s.getMaxColumns()<21)s.insertColumnsAfter(s.getMaxColumns(),21-s.getMaxColumns());if(String(s.getRange(1,15).getValue()).trim()===''){s.getRange(1,1,1,21).setValues([LET_H]).setFontWeight('bold')}else if(String(s.getRange(1,21).getValue()).trim()===''){const h=s.getRange(1,18,1,4),cur=h.getValues()[0];h.setValues([LET_H.slice(17)]);h.setFontWeight('bold')}return s}
+const sh_=k=>SpreadsheetApp.getActive().getSheetByName(TAB[k]);
+const ds_=v=>v instanceof Date?Utilities.formatDate(v,TZ,'dd.MM.yyyy'):String(v==null?'':v).trim();
+const ts_=v=>v instanceof Date?Utilities.formatDate(v,TZ,'HH:mm'):String(v==null?'':v).trim();
+const key_=s=>{const p=s.split('.');return +p[2]*10000+ +p[1]*100+ +p[0]};
+const add_=(s,n)=>{const p=s.split('.').map(Number);return Utilities.formatDate(new Date(Date.UTC(p[2],p[1]-1,p[0]+n,12)),'UTC','dd.MM.yyyy')};
+const nn_=v=>v===''||v==null||isNaN(+v)?null:+v;
+const blank_=v=>v==null?'':v;
+function rows_(k,w){const s=sh_(k),n=s.getLastRow()-1;return n>0?s.getRange(2,1,n,w).getValues():[]}
+
+// ---------- токен (підписаний, без зберігання; діє 30 днів) ----------
+function secret_(){const p=PropertiesService.getScriptProperties();let s=p.getProperty('SECRET');if(!s){s=Utilities.getUuid()+Utilities.getUuid();p.setProperty('SECRET',s)}return s}
+function sign_(t){return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(t,secret_()))}
+function mkTok_(login){const p=Utilities.base64EncodeWebSafe(JSON.stringify({l:login,e:Date.now()+30*864e5}));return p+'.'+sign_(p)}
+function chkTok_(t){try{if(!t||t.indexOf('.')<0)return null;const a=t.split('.');if(sign_(a[0])!==a[1])return null;const o=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(a[0])).getDataAsString());return o.e>Date.now()?o.l:null}catch(e){return null}}
+
+// ---------- читання таблиць ----------
+// У стовпці «Авто» можна вказати кілька авто через кому; слово «Генератор» дає доступ до генератора.
+function users_(){return rows_('u',4).map((r,i)=>{const raw=String(r[3]==null?'':r[3]).trim(),cl=String(r[3]||r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),isG=x=>x.toLowerCase()==='генератор',isN=x=>x.charAt(0)==='⚡',gl=cl.filter(isN).map(x=>x.slice(1).trim()).filter(Boolean),cars=cl.filter(x=>!isG(x)&&!isN(x));
+  return{_r:i+2,raw,login:String(r[0]).trim(),pass:String(r[1]),role:roleOf_(r[2]),cl:cars,gl,gall:cl.some(isG),gen:cl.some(isG)||gl.length>0,car:cars[0]||''}}).filter(u=>u.login)}
+// «Генератор» у стовпці — доступ до всіх генераторів; «⚡Назва» — до конкретного
+const accTok_=o=>o.cl.concat(o.gall?['Генератор']:[],o.gl.map(n=>'⚡'+n)).join(', ')||'-';
+
+// ---------- паролі: в аркуші зберігається лише солоний хеш (h1$сіль$хеш), сам пароль відновити неможливо ----------
+const PW_RE=/^h1\$[0-9a-f]{16}\$[0-9a-f]{64}$/;
+const hex_=b=>b.map(x=>('0'+(x&255).toString(16)).slice(-2)).join('');
+function pwHash_(p,salt){let h=salt+'|'+p;for(let i=0;i<300;i++)h=hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,h+salt,Utilities.Charset.UTF_8));return h}
+function pwMake_(p){const salt=hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,Utilities.getUuid(),Utilities.Charset.UTF_8)).slice(0,16);return 'h1$'+salt+'$'+pwHash_(String(p),salt)}
+const pwHashed_=s=>PW_RE.test(String(s));
+function pwOk_(stored,p){stored=String(stored);if(!stored)return false;if(pwHashed_(stored)){const a=stored.split('$');return pwHash_(String(p),a[1])===a[2]}return stored===String(p)}
+// разово запустіть у редакторі, щоб одразу замінити всі старі паролі в таблиці на хеші
+function hashAllPasswords(){const S=sh_('u');let n=0;users_().forEach(u=>{if(u.pass!==''&&!pwHashed_(u.pass)){S.getRange(u._r,2).setNumberFormat('@').setValue(pwMake_(u.pass));n++}});return 'Захешовано паролів: '+n}
+const canGen_=(u,n)=>u.role==='admin'||u.gall||u.gl.indexOf(n)>=0;
+function gTok_(oldN,newN){const s=sh_('u'),n=s.getLastRow()-1;if(n<1)return;const R=s.getRange(2,4,n,1),v=R.getValues();let ch=0;
+  const o=v.map(r=>{const l=String(r[0]==null?'':r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),k=[];l.forEach(x=>{if(x==='⚡'+oldN){if(newN)k.push('⚡'+newN)}else k.push(x)});
+    if(k.length===l.length&&k.every((x,i)=>x===l[i]))return[r[0]];ch=1;return[k.join(', ')||'-']});if(ch)R.setValues(o)}
+const roleOf_=v=>{v=String(v==null?'':v).trim();return v==='admin'?'admin':v==='viewer'?'viewer':'driver'};
+const canCar_=(u,c)=>u.role==='admin'||u.cl.indexOf(c)>=0;
+function dropAcc_(car){const s=sh_('u'),n=s.getLastRow()-1;if(n<1)return;const R=s.getRange(2,4,n,1),v=R.getValues();let ch=0;
+  const o=v.map(r=>{const l=String(r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),k=l.filter(x=>x!==car);if(k.length!==l.length){ch=1;return[k.join(', ')||'-']}return[r[0]]});if(ch)R.setValues(o)}
+function cars_(){const sc=sh_('c');if(sc.getMaxColumns()<15){const had=sc.getMaxColumns();sc.insertColumnsAfter(had,15-had);if(had<13)sc.getRange(1,13).setValue('Логотип');if(had<14)sc.getRange(1,14).setValue('Пальне');sc.getRange(1,15).setValue('Прогрів, л/год')}
+  return rows_('c',15).map((r,i)=>({_r:i+2,c:String(r[0]).trim(),plate:String(r[1]||''),tank:+r[2]||0,base:+r[3]||0,adj:[+r[4]||0,+r[5]||0,+r[6]||0],rates:[+r[7]||0,+r[8]||0,+r[9]||0],st:+r[10]||0,from:ds_(r[11]),logo:String(r[12]||''),fuel:String(r[13]||''),wu:+r[14]||0})).filter(c=>c.c)}
+function acc_(cs){const out=[];(cs||cars_()).forEach(c=>{const s=ash_(c.c);if(!s)return;const n=s.getLastRow()-1;if(n<1)return;acc15_(s);
+  s.getRange(2,1,n,15).getValues().forEach((r,i)=>{const d=ds_(r[1]);if(d)out.push({r:i+2,c:c.c,d,o:[2,3,4,5,6,7,9,10,11,12,13,14].map(j=>nn_(r[j])),f:nn_(r[8])})})});return out}
+
+// ---------- лист обліку одного авто: створити, якщо немає ----------
+function carSheet_(car){
+  const ss=SpreadsheetApp.getActive(),nm=asn_(car);let s=ss.getSheetByName(nm);if(s)return s;
+  const tpl=ss.getSheetByName(LEG)||ss.getSheetByName(LEGN)||ss.getSheets().filter(x=>x.getName().indexOf(ACC_PRE)===0)[0];
+  s=ss.insertSheet(nm);
+  s.getRange(1,1,1,9).setValues([ACC_HEAD]).setFontWeight('bold');acc15_(s);
+  if(tpl){try{const h=tpl.getRange(1,1,1,9);if(String(h.getValues()[0][0]).trim()!==''){h.copyTo(s.getRange(1,1));for(let i=1;i<=9;i++)s.setColumnWidth(i,tpl.getColumnWidth(i))}}catch(e){}}
+  s.setFrozenRows(1);s.getRange('A:B').setNumberFormat('@');return s}
+function delCarSheet_(car){const ss=SpreadsheetApp.getActive(),s=ash_(car);if(s&&ss.getSheets().length>1)ss.deleteSheet(s)}
+
+// ---------- ОДНОРАЗОВО (запускається саме): розкласти старий лист «Облік» по листах авто ----------
+// Старий лист не видаляється, а перейменовується в «Облік (архів)». Повторний запуск безпечний.
+function migrate_(){
+  const ss=SpreadsheetApp.getActive(),leg=ss.getSheetByName(LEG);if(!leg)return;
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    if(!ss.getSheetByName(LEG))return;
+    const n=leg.getLastRow()-1,v=n>0?leg.getRange(2,1,n,9).getValues():[],g={};
+    v.forEach(r=>{const c=String(r[0]).trim(),d=ds_(r[1]);if(!c||!d)return;g[c]=g[c]||{};
+      if(!g[c][d])g[c][d]=r.slice();else g[c][d]=g[c][d].map((x,j)=>(x===''||x==null)&&r[j]!==''&&r[j]!=null?r[j]:x)});
+    cars_().forEach(c=>{const s=carSheet_(c.c),m=g[c.c];if(!m||s.getLastRow()>1)return;
+      const out=Object.keys(m).sort((a,b)=>key_(a)-key_(b)).map(d=>[c.c,d].concat(m[d].slice(2,9)));
+      s.getRange(2,1,out.length,2).setNumberFormat('@');s.getRange(2,1,out.length,9).setValues(out)});
+    SpreadsheetApp.flush();
+    let nm=LEGN;if(ss.getSheetByName(nm))nm=LEGN+' '+Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy HH.mm');
+    leg.setName(nm);
+  }finally{lock.releaseLock()}
+}
+// «Дні»: A–G — день загалом; H–P — маршрут, виїзд, приїзд окремо для місто / траса / бездоріжжя
+const DAY_M=['Маршрут (місто)','Виїзд (місто)','Приїзд (місто)','Маршрут (траса)','Виїзд (траса)','Приїзд (траса)','Маршрут (бездоріжжя)','Виїзд (бездоріжжя)','Приїзд (бездоріжжя)'];
+const DAY_M2=DAY_M.map(x=>x.replace(' (',' 2 ('));
+function dsh_(){const s=sh_('d');if(s.getMaxColumns()<26)s.insertColumnsAfter(s.getMaxColumns(),26-s.getMaxColumns());if(String(s.getRange(1,26).getValue()).trim()==='')s.getRange(1,26).setValue('Прогрів, хв').setFontWeight('bold');if(String(s.getRange(1,8).getValue()).trim()==='')s.getRange(1,8,1,9).setValues([DAY_M]).setFontWeight('bold');if(String(s.getRange(1,17).getValue()).trim()==='')s.getRange(1,17,1,9).setValues([DAY_M2]).setFontWeight('bold');return s}
+function days_(){dsh_();const t2_=v=>{const s=String(v==null?'':v);return /\+$/.test(s)?ts_(s.slice(0,-1))+'+':ts_(v)};return rows_('d',26).map(r=>{const m=[0,1,2,3,4,5].map(i=>({rt:String(r[7+3*i]==null?'':r[7+3*i]),t1:ts_(r[8+3*i]),t2:t2_(r[9+3*i])})),hm=m.some(x=>x.rt||x.t1||x.t2);
+  return{c:String(r[0]).trim(),d:ds_(r[1]),rt:String(r[2]),t1:ts_(r[3]),t2:ts_(r[4]),cg:String(r[5]),tn:nn_(r[6]),wm:nn_(r[25]),m:hm?m:null}}).filter(x=>x.c)}
+function chkDayM_(m){const tm=v=>{const p=/^(\d{1,2}):(\d\d)/.exec(v||'');return p?+p[1]*60+ +p[2]+(/\+$/.test(v)?1440:0):null},iv=[];
+  m.forEach(x=>{const a=tm(x.t1),z=tm(x.t2);if(a!=null&&z!=null){if(z<=a)throw new Error('Повернення має бути пізніше за вибуття');iv.push([a,z])}});
+  iv.sort((x,y)=>x[0]-y[0]);for(let k=1;k<iv.length;k++)if(iv[k][0]<=iv[k-1][1])throw new Error('Час різних видів їзди перетинається')}
+function lets_(){lsh_();return rows_('l',21).map(r=>{const o={};LET.forEach((k,i)=>o[k]=(k==='s'||k==='e'||k==='dd')?ds_(r[i]):String(r[i]==null?'':r[i]));return o}).filter(x=>x.n)}
+function cfg_(){const o={};rows_('s',2).forEach(r=>{if(r[0])o[String(r[0]).trim()]=String(r[1])});return o}
+
+// ---------- генератор: аркуш «Генератор» (Дата | Заправка, л | Години роботи | Витрачено, л); F1:G2 — старт і л/год ----------
+function gsh_(){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(TAB.g);
+  if(!s){s=ss.insertSheet(TAB.g);s.getRange(1,1,1,4).setValues([['Дата','Заправка, л','Години роботи','Витрачено, л']]).setFontWeight('bold');
+    s.getRange(1,6,2,2).setValues([['Стартовий залишок, л',0],['Літрів на 1 годину',1]]);s.getRange('A:A').setNumberFormat('@')}
+  return s}
+const GENS_TAB='Генератори',GEN_H=['Назва','Марка','Пальне','Бак, л','Л/год','Стартовий залишок, л','Номер двигуна','Аркуш','Масло: старт, л'];
+function gensh_(){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(GENS_TAB);if(s)return s;
+  s=ss.insertSheet(GENS_TAB);s.getRange(1,1,1,9).setValues([GEN_H]).setFontWeight('bold');s.setFrozenRows(1);
+  s.getRange('A:C').setNumberFormat('@');s.getRange('G:H').setNumberFormat('@');
+  const L=gsh_();if(L.getMaxRows()<5)L.insertRowsAfter(L.getMaxRows(),5-L.getMaxRows());const v=L.getRange(1,7,5,1).getValues();
+  s.getRange(2,1,1,9).setValues([['Генератор',String(v[2][0]||''),String(v[3][0]||''),+v[4][0]||0,+v[1][0]||1,+v[0][0]||0,'',TAB.g,0]]);
+  for(let i=1;i<=9;i++)s.setColumnWidth(i,i===1?150:130);return s}
+function gens_(){const s=gensh_(),n=s.getLastRow()-1;if(String(s.getRange(1,9).getValue())==='')s.getRange(1,9).setValue('Масло: старт, л').setFontWeight('bold');if(n<1)return[];
+  return s.getRange(2,1,n,9).getValues().map((r,i)=>({_r:i+2,name:String(r[0]).trim(),brand:String(r[1]||''),fuel:String(r[2]||''),tank:+r[3]||0,gk:+r[4]||1,st:+r[5]||0,engine:String(r[6]||''),sheet:String(r[7]||''),oil0:+r[8]||0})).filter(g=>g.name)}
+function gjs_(g){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(g.sheet);if(s)return s;
+  s=ss.insertSheet(g.sheet);s.getRange(1,1,1,4).setValues([['Дата','Заправка, л','Години роботи','Витрачено, л']]).setFontWeight('bold');s.getRange(1,9,1,2).setValues([['Долито масла, л','Витрачено масла, л']]).setFontWeight('bold');
+  s.getRange(1,6,2,2).setValues([['Стартовий залишок, л',g.st],['Літрів на 1 годину',g.gk]]);s.getRange('A:A').setNumberFormat('@');s.setFrozenRows(1);return s}
+function gen_(g){const s=gjs_(g),n=s.getLastRow()-1;if(String(s.getRange(1,9).getValue())==='')s.getRange(1,9,1,2).setValues([['Долито масла, л','Витрачено масла, л']]).setFontWeight('bold');
+  const A=n>0?s.getRange(2,1,n,3).getValues():[],O=n>0?s.getRange(2,9,n,2).getValues():[];
+  const rows=A.map((r,i)=>({r:i+2,d:ds_(r[0]),f:nn_(r[1]),h:nn_(r[2]),oa:nn_(O[i][0]),ou:nn_(O[i][1])})).filter(x=>x.d).sort((a,b)=>key_(a.d)-key_(b.d));
+  let bal=g.st,ob=g.oil0||0;rows.forEach(x=>{x.l=x.h!=null?Math.round(x.h*g.gk*100)/100:null;bal=Math.round((bal+(x.f||0)-(x.l||0))*100)/100;x.b=bal;ob=Math.round((ob+(x.oa||0)-(x.ou||0))*100)/100;x.ob=ob});return rows}
+const GL_TAB='Листи генераторів',GL_H=['ID','Генератор','№ листа','№ документа','Дата документа','Підстава','Служба','Підрозділ','Дійсний до','З','По'],GL_K=['id','g','n','dn','dd','bs','sl','un','vu','f','t'];
+function glsh_(){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(GL_TAB);if(s)return s;
+  s=ss.insertSheet(GL_TAB);s.getRange(1,1,1,GL_H.length).setValues([GL_H]).setFontWeight('bold');s.setFrozenRows(1);s.getRange(1,1,s.getMaxRows(),GL_H.length).setNumberFormat('@');return s}
+function glets_(){const s=glsh_(),n=s.getLastRow()-1;if(n<1)return[];
+  return s.getRange(2,1,n,GL_K.length).getValues().map((r,i)=>{const o={_r:i+2};GL_K.forEach((k,j)=>{o[k]=String(r[j]==null?'':r[j])});return o}).filter(x=>x.id)}
+function glPub_(x){const o={};GL_K.forEach(k=>{o[k]=x[k]});return o}
+function glRename_(a,b){const s=glsh_(),n=s.getLastRow()-1;if(n<1)return;const R=s.getRange(2,2,n,1),v=R.getValues();let ch=false;v.forEach(x=>{if(String(x[0])===a){x[0]=b;ch=true}});if(ch)R.setValues(v)}
+function glDelG_(a){const s=glsh_();for(let r=s.getLastRow();r>=2;r--)if(String(s.getRange(r,2).getValue())===a)s.deleteRow(r)}
+function genBy_(name){const a=gens_(),g=name?a.filter(x=>x.name===String(name))[0]:a[0];if(!g)throw new Error('Генератор не знайдено');return g}
+
+// ---------- рядки на кожен день (до сьогодні + 30 днів) ----------
+function ensure_(){
+  if(SpreadsheetApp.getActive().getSheetByName(LEG))return; // ще не виконана міграція зі старого листа
+  const cs=cars_();if(!cs.length)return;
+  const end=add_(Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),30);
+  cs.forEach(c=>{
+    const s=carSheet_(c.c);if(!c.from)return;
+    const have={},n=s.getLastRow()-1;if(n>0)s.getRange(2,2,n,1).getValues().forEach(r=>have[ds_(r[0])]=1);
+    const out=[];for(let d=c.from,i=0;key_(d)<=key_(end)&&i<800;d=add_(d,1),i++)if(!have[d])out.push([c.c,d,'','','','','','','']);
+    if(out.length){const r0=s.getLastRow()+1,need=r0+out.length-1;if(s.getMaxRows()<need)s.insertRowsAfter(s.getMaxRows(),need-s.getMaxRows());
+      s.getRange(r0,1,out.length,2).setNumberFormat('@');s.getRange(r0,1,out.length,9).setValues(out)}
+  });
+}
+
+// ---------- ТО ----------
+const TO_K='ТО види',TO_L='ТО журнал',TOK_H=['Авто','Вид ТО','Інтервал, км (мотогод.)','Інтервал, днів','Попередити за, км','Попередити за, днів'],TOL_H=['Авто','Вид ТО','Дата','Пробіг (мотогод.)','Примітка'];
+function tsh_(nm,hd){const ss=SpreadsheetApp.getActive();let s=ss.getSheetByName(nm);if(!s){s=ss.insertSheet(nm);s.getRange(1,1,1,hd.length).setValues([hd]).setFontWeight('bold');s.setFrozenRows(1)}return s}
+function to_(){const rd=(s,w)=>{const n=s.getLastRow()-1;return n>0?s.getRange(2,1,n,w).getValues():[]};
+  return{kinds:rd(tsh_(TO_K,TOK_H),6).map((r,i)=>({r:i+2,c:String(r[0]).trim(),k:String(r[1]).trim(),ik:nn_(r[2]),id:nn_(r[3]),wk:nn_(r[4]),wd:nn_(r[5])})).filter(x=>x.c&&x.k),
+    log:rd(tsh_(TO_L,TOL_H),5).map((r,i)=>({r:i+2,c:String(r[0]).trim(),k:String(r[1]).trim(),d:ds_(r[2]),o:nn_(r[3]),n:String(r[4]==null?'':r[4])})).filter(x=>x.c&&x.k&&x.d)}}
+function chkTo_(s,r,c){if(String(s.getRange(r,1).getValue()).trim()!==c)throw new Error('row')}
+
+// ---------- стан для додатка (розрахунок витрати й залишку) ----------
+function state_(u,tok){
+  ensure_();
+  const cs=cars_(),A=acc_(cs),D=days_(),L=lets_(),adm=u.role==='admin',vis=adm?cs:cs.filter(c=>canCar_(u,c.c)),ga=adm||u.gen;
+  const data={},rates={},plates={},norms={},tanks={},fuels={},warm={},logos={},GS=ga?gens_().filter(g=>adm||canGen_(u,g.name)).map(g=>({name:g.name,brand:g.brand,fuel:g.fuel,tank:g.tank,gk:g.gk,st:g.st,engine:g.engine,oil0:g.oil0,rows:gen_(g)})):[],G0=GS[0]||{rows:[],st:0,gk:1,brand:'',fuel:'',tank:0},GL=ga?glets_().filter(l=>adm||canGen_(u,l.g)).map(glPub_):[];
+  vis.forEach(c=>{
+    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d)),wmap={};D.forEach(y=>{if(y.c===c.c&&y.wm)wmap[y.d]=y.wm});let bal=c.st;
+    data[c.c]=rs.map((x,i)=>{
+      const k=[0,1,2].map(m=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return q}),has=k.some(q=>q!=null);
+      const lt=k.map((q,m)=>q==null?null:q*c.rates[m]/100),km=has?k.reduce((a,q)=>a+(q||0),0):null,wm=wmap[x.d]||0,wl=(wm&&c.wu)?Math.round(wm/60*c.wu*100)/100:0,s=(has||wl)?lt.reduce((a,v)=>a+(v||0),0)+wl:null;
+      if(i)bal=bal-(s||0)+(x.f||0);
+      return{r:x.r,d:x.d,o:x.o,k,lt,km,f:x.f,wm,wl,s,l:(has||x.f!=null||i===0||wl>0)?bal:null}});
+    rates[c.c]=c.rates;plates[c.c]=c.plate;norms[c.c]={base:c.base,adj:c.adj};tanks[c.c]=c.tank;fuels[c.c]=c.fuel;warm[c.c]=c.wu;if(c.logo)logos[c.c]=c.logo});
+  const ok=c=>canCar_(u,c);
+  return{role:u.role,user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,warm,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
+}
+
+// ---------- запис ----------
+function chkRow_(row,car){const s=ash_(car);if(!s)throw new Error('row');const v=s.getRange(+row,1,1,1).getValues()[0][0];if(String(v).trim()!==car)throw new Error('row')}
+function carRow_(car){const c=cars_().filter(x=>x.c===car)[0];if(!c)throw new Error('car');return c}
+function dropCar_(k,w,car){const s=sh_(k),n=s.getLastRow()-1;if(n<1)return;const v=s.getRange(2,1,n,w).getValues(),keep=v.filter(r=>String(r[k==='l'?1:0]).trim()!==car);
+  s.getRange(2,1,n,w).clearContent();if(keep.length)s.getRange(2,1,keep.length,w).setValues(keep)}
+function write_(b,u){
+  const adm=u.role==='admin',t=b.type;
+  if(u.role==='viewer'&&t!=='read')throw new Error('Режим перегляду: зміни заборонені');
+  if(['seg','fuel','day','ack'].indexOf(t)>=0){if(!canCar_(u,b.car))throw new Error('forbidden')}
+  else if(t==='gen'||t==='gstart'||t==='glset'||t==='gldel'){if(!adm&&(!u.gen||!canGen_(u,genBy_(b.g||(b.l&&b.l.g)).name)))throw new Error('forbidden')}
+  else if(t!=='read'&&!adm)throw new Error('forbidden');
+  const A=(t==='seg'||t==='fuel')?ash_(b.car):null;
+  if(t==='seg'){chkRow_(b.row,b.car);const e=+b.mode;if(!(e>=0&&e<=5&&e===Math.floor(e)))throw new Error('mode');acc15_(A);A.getRange(+b.row,e<3?3+2*e:10+2*(e-3),1,2).setValues([[blank_(b.a),blank_(b.b)]])}
+  else if(t==='fuel'){chkRow_(b.row,b.car);A.getRange(+b.row,9).setValue(blank_(b.v))}
+  else if(t==='ack'){const k=String(b.k||'').trim();if(!k||k.length>300)throw new Error('ack');const SS=sh_('s'),n=SS.getLastRow()-1;let rw=0,arr=[];
+    if(n>0)SS.getRange(2,1,n,2).getValues().forEach((r,i)=>{if(String(r[0]).trim()==='ack'){rw=i+2;try{arr=JSON.parse(String(r[1]))}catch(e){arr=[]}}});
+    if(!Array.isArray(arr))arr=[];if(arr.indexOf(k)<0)arr.push(k);if(arr.length>500)arr=arr.slice(-500);const val=JSON.stringify(arr);
+    if(rw)SS.getRange(rw,2).setValue(val);else SS.appendRow(['ack',val])}
+  else if(t==='start'){sh_('c').getRange(carRow_(b.car)._r,11).setValue(+b.v||0)}
+  else if(t==='day'){
+    const m=Array.isArray(b.m)&&b.m.length>=3?b.m.map(x=>({rt:String((x&&x.rt)||''),t1:String((x&&x.t1)||''),t2:String((x&&x.t2)||'')})):null;if(m)chkDayM_(m);
+    const S=dsh_(),v=rows_('d',2);let r=0;v.forEach((x,i)=>{if(String(x[0]).trim()===b.car&&ds_(x[1])===b.d)r=i+2});if(!r)r=S.getLastRow()+1;
+    while(m&&m.length<6)m.push({rt:'',t1:'',t2:''});const mv=m?[].concat(...m.slice(0,6).map(x=>[x.rt,x.t1,x.t2])):new Array(18).fill('');
+    S.getRange(r,1,1,25).setNumberFormat('@');S.getRange(r,1,1,25).setValues([[b.car,b.d,b.rt||'',b.t1||'',b.t2||'',b.cg||'',blank_(b.tn)].concat(mv)]);
+    const wm=(b.wm===undefined||b.wm===null||b.wm==='')?'':Math.max(0,Math.min(1440,Math.round(+b.wm)||0));S.getRange(r,26).setNumberFormat('0').setValue(wm);
+    if(wm>0&&!acc_([carRow_(b.car)]).some(x=>x.d===b.d)){const sc=carSheet_(b.car),rr=sc.getLastRow()+1;sc.getRange(rr,1,1,2).setNumberFormat('@').setValues([[b.car,b.d]])}}
+  else if(t==='letter'){
+    const S=lsh_(),v=rows_('l',2);let r=0;if(b.orig)v.forEach((x,i)=>{if(String(x[0])===String(b.orig.n)&&String(x[1])===b.orig.c)r=i+2});if(!r)r=S.getLastRow()+1;
+    const L=b.l,D=/^\d\d\.\d\d\.\d{4}$/;if(!D.test(String(L.s||''))||!D.test(String(L.e||'')))throw new Error('Вкажіть дати вибуття і прибуття по наряду (дд.мм.рррр)');
+    if(key_(L.e)<key_(L.s))throw new Error('Прибуття по наряду раніше за вибуття');if(key_(L.e)>key_(add_(L.s,15)))throw new Error('Лист не може діяти довше 15 днів');
+    const dy=String(L.dy||'').split(',').map(x=>x.trim()).filter(x=>D.test(x)&&key_(x)>=key_(L.s)&&key_(x)<=key_(L.e));const lim=String(L.wd)==='1'?15:10;if(dy.length>lim)throw new Error('У бланку максимум '+lim+' днів поїздок');L.wd=lim===15?'1':'';L.w2=String(L.w2)==='1'?'1':'';L.dy=dy.join(',');
+    if(String(L.nt)==='1'){const od=String(L.od==null?'':L.od).replace(',','.').trim();if(od===''||isNaN(+od))throw new Error('Вкажіть останній показник одометра');L.od=od;L.dy='';
+      if(acc_([carRow_(L.c)]).some(x=>key_(x.d)>=key_(L.s)&&key_(x.d)<=key_(L.e)&&x.o.some(v=>v!=null)))throw new Error('У період наряду є записи одометра — авто виїжджало')}else{L.nt='';L.od=''}
+    S.getRange(r,1,1,21).setNumberFormat('@');S.getRange(r,1,1,21).setValues([LET.map(k=>String(L[k]==null?'':L[k]))])}
+  else if(t==='letterdel'){const S=sh_('l'),v=rows_('l',2);for(let i=v.length-1;i>=0;i--)if(String(v[i][0])===String(b.orig.n)&&String(v[i][1])===b.orig.c)S.deleteRow(i+2)}
+  else if(t==='caradd'){
+    if(cars_().some(x=>x.c===b.car))throw new Error('Таке авто вже є');
+    const ks=acc_().map(x=>key_(x.d)).sort((a,c)=>a-c),fr=ks.length?(''+ks[0]).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.$1'):Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),S=sh_('c'),r=S.getLastRow()+1;
+    S.getRange(r,1,1,12).setNumberFormat('@');S.getRange(r,1,1,12).setValues([[b.car,b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2],b.start||0,fr]]);if(b.img&&String(b.img).length<=48000)S.getRange(r,13).setNumberFormat('@').setValue(String(b.img));if(b.fuel)S.getRange(r,14).setNumberFormat('@').setValue(String(b.fuel));if(+b.wu>0)S.getRange(r,15).setValue(+b.wu);carSheet_(b.car)}
+  else if(t==='carset'){const c=carRow_(b.car);sh_('c').getRange(c._r,2,1,9).setValues([[b.plate||'',b.tank||0,b.base,b.adj[0],b.adj[1],b.adj[2],b.rates[0],b.rates[1],b.rates[2]]]);if(b.fuel!==undefined)sh_('c').getRange(c._r,14).setNumberFormat('@').setValue(String(b.fuel||''));if(b.wu!==undefined)sh_('c').getRange(c._r,15).setValue(Math.max(0,+b.wu||0))}
+  else if(t==='cardel'){const c=carRow_(b.car);sh_('c').deleteRow(c._r);delCarSheet_(b.car);dropAcc_(b.car);dsh_();dropCar_('d',26,b.car);lsh_();dropCar_('l',21,b.car)}
+  else if(t==='cfg'){const S=sh_('s'),n=S.getLastRow()-1;if(n>0)S.getRange(2,1,n,2).clearContent();const e=Object.keys(b.cfg||{}).map(k=>[k,String(b.cfg[k])]);if(e.length)S.getRange(2,1,e.length,2).setValues(e)}
+  else if(t==='logo'){const c=carRow_(b.car),img=String(b.img||'');if(img.length>48000)throw new Error('Логотип завеликий');sh_('c').getRange(c._r,13).setNumberFormat('@').setValue(img)}
+  else if(t==='gen'){const GG=genBy_(b.g),S=gjs_(GG),n=S.getLastRow()-1;let r=0;if(n>0)S.getRange(2,1,n,1).getValues().forEach((x,i)=>{if(ds_(x[0])===b.d)r=i+2});
+    if(!r){r=S.getLastRow()+1;S.getRange(r,1).setNumberFormat('@').setValue(b.d)}
+    if(b.f!==undefined)S.getRange(r,2).setValue(blank_(b.f));if(b.h!==undefined)S.getRange(r,3).setValue(blank_(b.h));if(b.oa!==undefined)S.getRange(r,9).setValue(blank_(b.oa));if(b.ou!==undefined)S.getRange(r,10).setValue(blank_(b.ou));
+    const hv=S.getRange(r,3).getValue(),gk=+S.getRange(2,7).getValue()||1;S.getRange(r,4).setValue(typeof hv==='number'?Math.round(hv*gk*100)/100:'')}
+  else if(t==='genset'){const G=genBy_(b.g),M=gensh_(),nm=b.name!==undefined?String(b.name).trim():G.name;if(!nm)throw new Error('Вкажіть назву генератора');if(/[,;]/.test(nm))throw new Error('Назва генератора не може містити коми чи крапки з комою');
+    if(gens_().some(x=>x._r!==G._r&&x.name.toLowerCase()===nm.toLowerCase()))throw new Error('Генератор з такою назвою вже є');
+    const gk=+b.gk>0?+b.gk:G.gk,st=(b.start!==undefined&&b.start!=='')?(+b.start||0):G.st;
+    M.getRange(G._r,1,1,7).setValues([[nm,String(b.brand||'').trim(),String(b.fuel||'').trim(),Math.max(0,+b.tank||0),gk,st,String(b.engine||'').trim()]]);if(b.oil0!==undefined&&b.oil0!=='')M.getRange(G._r,9).setValue(Math.max(0,+b.oil0||0));
+    if(nm!==G.name){gTok_(G.name,nm);glRename_(G.name,nm)}gjs_(G).getRange(1,7,2,1).setValues([[st],[gk]])}
+  else if(t==='genadd'){const nm=String(b.name||'').trim();if(!nm)throw new Error('Вкажіть назву генератора');if(/[,;]/.test(nm))throw new Error('Назва генератора не може містити коми чи крапки з комою');
+    if(gens_().some(x=>x.name.toLowerCase()===nm.toLowerCase()))throw new Error('Генератор з такою назвою вже є');
+    const ss=SpreadsheetApp.getActive(),base='Журнал · '+nm.replace(/[\[\]\*\?:\/\\]/g,' ').slice(0,80);let sn=base,q=1;while(ss.getSheetByName(sn))sn=base+' '+(++q);
+    const gk=+b.gk>0?+b.gk:1,st=+b.start||0,M=gensh_(),r=M.getLastRow()+1;
+    M.getRange(r,1,1,9).setValues([[nm,String(b.brand||'').trim(),String(b.fuel||'').trim(),Math.max(0,+b.tank||0),gk,st,String(b.engine||'').trim(),sn,Math.max(0,+b.oil0||0)]]);
+    gjs_({sheet:sn,st:st,gk:gk})}
+  else if(t==='gendel'){const G=genBy_(b.g),ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(G.sheet);gTok_(G.name,'');glDelG_(G.name);gensh_().deleteRow(G._r);if(sh&&ss.getSheets().length>1)ss.deleteSheet(sh)}
+  else if(t==='glset'){const L=b.l||{},D=/^\d\d\.\d\d\.\d{4}$/;genBy_(L.g);
+    if(!D.test(String(L.f||''))||!D.test(String(L.t||'')))throw new Error('Вкажіть період листа (дд.мм.рррр)');if(key_(L.t)<key_(L.f))throw new Error('Кінець періоду раніше за початок');
+    const S=glsh_();let r=0;if(L.id){const f=glets_().filter(x=>x.id===String(L.id))[0];if(f)r=f._r}
+    const id=r?String(L.id):Utilities.getUuid().slice(0,8);if(!r)r=S.getLastRow()+1;
+    S.getRange(r,1,1,GL_K.length).setNumberFormat('@').setValues([GL_K.map(k=>k==='id'?id:String(L[k]==null?'':L[k]))])}
+  else if(t==='gldel'){const f=glets_().filter(x=>x.id===String(b.id))[0];if(f)glsh_().deleteRow(f._r)}
+  else if(t==='gstart'){const G=genBy_(b.g);gensh_().getRange(G._r,6).setValue(+b.v||0);gjs_(G).getRange(1,7).setValue(+b.v||0)}
+  else if(t==='dates'){const n=Math.max(1,Math.min(366,+b.n||30));
+    cars_().forEach(c=>{const s=carSheet_(c.c),m=s.getLastRow()-1;let mx='';
+      if(m>0)s.getRange(2,2,m,1).getValues().forEach(r=>{const d=ds_(r[0]);if(d&&(!mx||key_(d)>key_(mx)))mx=d});
+      if(!mx)mx=c.from;if(!mx)return;
+      const out=[];for(let i=0,d=mx;i<n;i++){d=add_(d,1);out.push([c.c,d,'','','','','','',''])}
+      const r0=s.getLastRow()+1,need=r0+out.length-1;if(s.getMaxRows()<need)s.insertRowsAfter(s.getMaxRows(),need-s.getMaxRows());
+      s.getRange(r0,1,out.length,2).setNumberFormat('@');s.getRange(r0,1,out.length,9).setValues(out)})}
+  else if(t==='tokind'){const s=tsh_(TO_K,TOK_H);if(b.r)chkTo_(s,+b.r,b.c);
+    if(b.del)s.deleteRow(+b.r);else{const k=String(b.k||'').trim();if(!k)throw new Error('Вкажіть назву виду ТО');const v=[b.c,k,blank_(b.ik),blank_(b.id),blank_(b.wk),blank_(b.wd)];if(b.r)s.getRange(+b.r,1,1,6).setValues([v]);else s.appendRow(v)}}
+  else if(t==='tolog'){const s=tsh_(TO_L,TOL_H);if(b.del){chkTo_(s,+b.r,b.c);s.deleteRow(+b.r)}
+    else{if(!/^\d\d\.\d\d\.\d{4}$/.test(String(b.d||'')))throw new Error('Вкажіть дату ТО (дд.мм.рррр)');const r=s.getLastRow()+1;s.getRange(r,1,1,5).setNumberFormat('@');s.getRange(r,4).setNumberFormat('0.##');s.getRange(r,1,1,5).setValues([[b.c,String(b.k||''),b.d,blank_(b.o),String(b.n||'')]])}}
+  else if(t==='datesback'){const f=String(b.from||'');if(!/^\d\d\.\d\d\.\d{4}$/.test(f))throw new Error('Вкажіть дату дд.мм.рррр');const A=acc_(),C=sh_('c');
+    cars_().forEach(c=>{if(!c.from||key_(f)>=key_(c.from))return;const x=A.filter(y=>y.c===c.c).sort((a,z)=>key_(a.d)-key_(z.d))[0];let st=c.st;
+      if(x){const sp=[0,1,2,3,4,5].reduce((a,m)=>a+(x.o[2*m]!=null&&x.o[2*m+1]!=null?(x.o[2*m+1]-x.o[2*m])*c.rates[m%3]/100:0),0);st=Math.round((st+sp-(x.f||0))*1000)/1000}
+      C.getRange(c._r,11).setValue(st);C.getRange(c._r,12).setNumberFormat('@').setValue(f)});ensure_()}
+  else if(t==='useradd'){const S=sh_('u'),L=String(b.login||'').trim(),P=String(b.pass||'');if(!L||!P)throw new Error('Впишіть логін і пароль');
+    if(users_().some(x=>x.login.toLowerCase()===L.toLowerCase()))throw new Error('Такий логін уже є');
+    const r=S.getLastRow()+1;S.getRange(r,1,1,4).setNumberFormat('@');S.getRange(r,1,1,4).setValues([[L,pwMake_(P),roleOf_(b.role),'-']])}
+  else if(t==='userset'){const us=users_(),o=us.filter(x=>x.login===b.orig)[0];if(!o)throw new Error('Користувача не знайдено');
+    const L=String(b.login||'').trim(),P=String(b.pass||''),role=roleOf_(b.role);if(!L)throw new Error('Впишіть логін');if(!P&&!o.pass)throw new Error('Впишіть пароль');
+    if(us.some(x=>x!==o&&x.login.toLowerCase()===L.toLowerCase()))throw new Error('Такий логін уже є');
+    if(o.login===u.login&&(L!==o.login||role!==o.role))throw new Error('Свій логін і роль змінювати не можна');
+    if(o.role==='admin'&&role!=='admin'&&us.filter(x=>x.role==='admin').length<2)throw new Error('Потрібен хоча б один адмін');
+    const S=sh_('u');S.getRange(o._r,1,1,3).setNumberFormat('@');S.getRange(o._r,1,1,3).setValues([[L,P?pwMake_(P):(pwHashed_(o.pass)?o.pass:pwMake_(o.pass)),role]]);
+    if(L!==o.login&&!o.raw)S.getRange(o._r,4).setNumberFormat('@').setValue(accTok_(o))}
+  else if(t==='userdel'){const us=users_(),o=us.filter(x=>x.login===b.login)[0];if(!o)throw new Error('Користувача не знайдено');
+    if(o.login===u.login)throw new Error('Не можна видалити себе');
+    if(o.role==='admin'&&us.filter(x=>x.role==='admin').length<2)throw new Error('Потрібен хоча б один адмін');
+    sh_('u').deleteRow(o._r)}
+  else if(t==='useracc'){const o=users_().filter(x=>x.login===b.login)[0];if(!o)throw new Error('Користувача не знайдено');if(o.role==='admin')throw new Error('Адмін має доступ до всього');
+    const known=cars_().map(c=>c.c),names=gens_().map(g=>g.name);let l=o.cl.filter(x=>known.indexOf(x)>=0),gn=o.gall,gl=o.gl.filter(x=>names.indexOf(x)>=0);
+    if(b.gname!==undefined){if(names.indexOf(b.gname)<0)throw new Error('Невідомий генератор');if(gn){gl=names.slice();gn=false}gl=gl.filter(x=>x!==b.gname);if(b.on)gl.push(b.gname)}
+    else if(b.car==='Генератор'){gn=!!b.on;if(!gn)gl=[]}
+    else{if(known.indexOf(b.car)<0)throw new Error('Невідоме авто');l=l.filter(x=>x!==b.car);if(b.on)l.push(b.car)}
+    sh_('u').getRange(o._r,4).setNumberFormat('@').setValue(accTok_({cl:l,gall:gn,gl}))}
+  else if(t!=='read')throw new Error('Невідома дія');
+}
+
+
+// ---------- PDF із шаблону бланка (аркуші «Бланк1» і «Бланк2») ----------
+// Одноразово: замінює формули в колонці «Витрачено» журналів генераторів на числа (запустити вручну в редакторі)
+function fixGenFormulas_(){const ss=SpreadsheetApp.getActive();let n=0;gens_().forEach(g=>{const s=ss.getSheetByName(g.sheet);if(!s)return;const m=s.getLastRow()-1;if(m<1)return;const gk=+s.getRange(2,7).getValue()||1,v=s.getRange(2,1,m,3).getValues(),o=v.map(r=>[r[0]&&typeof r[2]==='number'?Math.round(r[2]*gk*100)/100:'']);s.getRange(2,4,m,1).setValues(o);n+=m});return 'оновлено рядків: '+n}
+function authorize_(){DriveApp.getRootFolder();UrlFetchApp.fetch('https://www.google.com');SpreadsheetApp.getActive();ScriptApp.getProjectTriggers();return 'ok'}
+const fc_=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
+const sh2_=d=>d.slice(0,6)+d.slice(8);
+// ===== Заповнення бланка (єдина логіка для додатка й сервера) =====
+function lmSlot(n,s){if(!s)return null;if(s.m==='raw')return s.v;if(s.m==='end'){const k=Math.max(0,n-s.v.length-(s.r||2));return '_'.repeat(k)+s.v+'_'.repeat(Math.max(0,n-k-s.v.length))}if(s.m==='pad')return '_'.repeat(s.l)+s.v+'_'.repeat(s.r);
+ if(s.m==='ctr'){const k=Math.max(0,n-s.v.length),l=Math.ceil(k/2);return '_'.repeat(l)+s.v+'_'.repeat(k-l)}
+ const t='_'.repeat(s.l||0)+s.v;return t+'_'.repeat(Math.max(0,n-t.length))}
+const LMW=[{"A1":[27.8,11.0],"B1":[27.8,11.0],"C1":[27.8,11.0],"D1":[27.8,11.0],"E1":[26.3,11.0],"F1":[49.2,9.0],"G1":[272.4,9.0],"K1":[427.9,9.0],"P1":[174.8,6.5],"G2":[875.1,9.0],"G3":[82.8,9.0],"H3":[78.2,11.0],"I3":[90.5,11.0],"J3":[20.9,11.0],"K3":[253.1,9.0],"N3":[78.2,8.0],"O3":[96.6,8.0],"P3":[78.2,8.0],"Q3":[96.6,11.0],"G4":[82.8,11.0],"H4":[78.2,11.0],"I4":[90.5,11.0],"J4":[20.9,11.0],"K4":[602.7,9.0],"G5":[385.0,9.0],"L5":[490.1,9.0],"G6":[82.8,11.0],"H6":[302.2,7.0],"L6":[71.4,11.0],"M6":[69.1,11.0],"N6":[253.0,7.0],"Q6":[96.6,11.0],"G7":[875.1,9.0],"G8":[875.1,9.0],"G9":[82.8,11.0],"H9":[78.2,11.0],"I9":[90.5,11.0],"J9":[20.9,11.0],"K9":[506.1,9.0],"Q9":[96.6,11.0],"N10":[174.8,9.0],"P10":[174.8,8.0],"N11":[78.2,8.0],"O11":[96.6,8.0],"P11":[78.2,8.0],"Q11":[96.6,8.0],"N12":[78.2,9.0],"O12":[96.6,9.0],"P12":[78.2,9.0],"Q12":[96.6,9.0],"N13":[174.8,6.0],"P13":[174.8,6.0],"G14":[251.5,9.0],"J14":[274.0,9.0],"N14":[78.2,9.0],"O14":[96.6,9.0],"P14":[78.2,9.0],"Q14":[96.6,9.0],"G15":[251.5,9.0],"J15":[274.0,9.0],"N15":[78.2,9.0],"O15":[96.6,9.0],"P15":[78.2,9.0],"Q15":[96.6,9.0],"G16":[251.5,9.0],"J16":[274.0,9.0],"N16":[78.2,9.0],"O16":[96.6,9.0],"P16":[78.2,9.0],"Q16":[96.6,9.0],"G17":[251.5,9.0],"J17":[274.0,9.0],"N17":[78.2,9.0],"O17":[96.6,9.0],"P17":[78.2,9.0],"Q17":[96.6,9.0],"G18":[251.5,9.0],"J18":[274.0,9.0],"N18":[78.2,9.0],"O18":[96.6,9.0],"P18":[78.2,9.0],"Q18":[96.6,9.0],"G19":[251.5,9.0],"J19":[274.0,9.0],"N19":[78.2,9.0],"O19":[96.6,9.0],"P19":[78.2,9.0],"Q19":[96.6,9.0],"G20":[251.5,9.0],"J20":[274.0,9.0],"N20":[78.2,9.0],"O20":[96.6,9.0],"P20":[78.2,9.0],"Q20":[96.6,9.0],"G21":[251.5,9.0],"J21":[274.0,9.0],"N21":[78.2,9.0],"O21":[96.6,9.0],"P21":[78.2,9.0],"Q21":[96.6,9.0],"G22":[251.5,9.0],"J22":[274.0,9.0],"N22":[78.2,9.0],"O22":[96.6,9.0],"P22":[78.2,9.0],"Q22":[96.6,9.0],"G23":[251.5,9.0],"J23":[274.0,9.0],"N23":[78.2,9.0],"O23":[96.6,9.0],"P23":[78.2,9.0],"Q23":[96.6,9.0],"G24":[875.1,9.0],"G25":[82.8,8.5],"H25":[78.2,8.5],"I25":[90.5,8.5],"J25":[133.5,8.5],"L25":[71.4,8.5],"M25":[69.1,8.5],"N25":[78.2,8.5],"O25":[96.6,8.5],"P25":[78.2,8.5],"Q25":[96.6,8.5],"G26":[82.8,9.0],"H26":[78.2,9.0],"I26":[90.5,9.0],"J26":[133.5,9.0],"L26":[71.4,9.0],"M26":[69.1,9.0],"N26":[78.2,9.0],"O26":[96.6,9.0],"P26":[78.2,9.0],"Q26":[96.6,9.0],"G27":[875.1,8.5],"G28":[82.8,8.5],"H28":[78.2,8.5],"I28":[111.4,8.5],"K28":[112.6,9.0],"L28":[140.5,8.5],"N28":[78.2,8.5],"O28":[96.6,8.5],"P28":[78.2,8.5],"Q28":[96.6,8.5],"G29":[82.8,9.0],"H29":[78.2,9.0],"I29":[111.4,9.0],"K29":[112.6,9.0],"L29":[140.5,9.0],"N29":[78.2,9.0],"O29":[96.6,9.0],"P29":[78.2,9.0],"Q29":[96.6,9.0],"G30":[82.8,9.0],"H30":[78.2,9.0],"I30":[111.4,9.0],"K30":[112.6,9.0],"L30":[140.5,9.0],"N30":[78.2,9.0],"O30":[96.6,9.0],"P30":[78.2,9.0],"Q30":[96.6,9.0],"G31":[82.8,9.0],"H31":[78.2,9.0],"I31":[111.4,9.0],"K31":[112.6,9.0],"L31":[140.5,9.0],"N31":[78.2,9.0],"O31":[96.6,9.0],"P31":[78.2,9.0],"Q31":[96.6,9.0],"G32":[82.8,9.0],"H32":[78.2,9.0],"I32":[111.4,9.0],"K32":[112.6,9.0],"L32":[140.5,9.0],"N32":[78.2,9.0],"O32":[96.6,9.0],"P32":[78.2,9.0],"Q32":[96.6,9.0]},{"A*":[237.3,9.9],"D*":[58.2,9.9],"E*":[58.2,9.9],"F*":[32.8,9.9],"G*":[32.8,9.9],"H*":[51.3,9.9],"I*":[32.8,9.9],"J*":[32.8,9.9],"K*":[32.8,9.9],"L*":[32.8,9.9],"M*":[44.3,9.9],"N*":[51.3,9.9],"O*":[44.3,9.9],"P*":[148.6,9.9],"Q*":[28.1,9.9],"R*":[28.1,9.9],"S*":[28.1,9.9],"T*":[23.5,9.9],"U*":[26.6,9.9],"V*":[37.4,9.9]}];
+function lmBuild(S,L,F,H){
+ const key=H.key,add=H.add,c=L.c,rows=S.data[c]||[],no=(S.norms&&S.norms[c])||{base:0,adj:[10,-15,0]},M1=[],M2=[];
+ const fc=v=>(Math.round(v*100)/100).toFixed(2).replace('.',','),sh=d=>d.slice(0,6)+d.slice(8),tm=(t,d)=>'('+t+') '+d,P=(m,a,v,o)=>{if(v!==''&&v!=null)m.push([a,v,o||{}])};
+ const sp=s=>{s=String(s||'').replace(/_+/g,' ').replace(/\s+/g,' ').trim();if(!s)return['',''];const t=s.split(/\s+/),l=t.pop(),I=/^[А-ЯІЇЄҐA-Z]\.?$/;let nm;
+  if(/^[А-ЯІЇЄҐA-Z]\.[^\s.]+/.test(l))nm=l;else if(t.length&&I.test(l)&&!/\.$/.test(t[t.length-1])){const q=t.pop();nm=l.replace('.','')+'. '+q}else if(t.length&&/^[А-ЯІЇЄҐA-Z]\.$/.test(t[t.length-1])){nm=t.pop()+' '+l}else nm=l;return[t.join(' '),nm]};
+ const PR={};['tech','ktp','instr','chief','check'].forEach(k=>{if(F[k+'_n'])PR[F[k]]=[String(F[k+'_r']||'').trim(),String(F[k+'_n']).trim()]});const spx=s=>PR[s]||sp(s);
+ const comp=(s,n)=>{const r=spx(s);return r[0]?r[0]+'_'.repeat(n)+r[1]:r[1]},S1=(l,v)=>v?{m:'lead',l,v}:null,C1=v=>({m:'ctr',v}),B=o=>o?Object.assign(o,{b:1}):o,EN=(v,r)=>v?{m:'end',r,v,b:1}:null;
+ // дні з поїздками у вікні листа (максимум 10)
+ const pk=String(L.dy||'').split(',').filter(Boolean),U=[];for(let d=L.s,n=0;key(d)<=key(L.e)&&n<40;d=add(d,1),n++){if(pk.length&&pk.indexOf(d)<0)continue;const r=rows.find(x=>x.d===d);if(r&&r.o.some(v=>v!=null))U.push({d,r,y:(S.days||[]).find(x=>x.c===c&&x.d===d)||{}})}
+ const NW=L.wd==='1'?15:10,OFS=L.wd==='1'?5:0,R26=26+OFS,R29=29+OFS,W2=L.w2==='1',O2=W2?12:0;U.length=Math.min(U.length,NW);
+ const FD=L.fd==='1',NT=!FD&&L.nt==='1'&&L.od!==''&&L.od!=null&&!isNaN(+L.od),OD=NT?+L.od:null;if(NT||FD)U.length=0;
+  // режим «перший день»: лише одометр на початок, вид ДП, наявність і норма; поїздки ігноруються
+  let OF=null;if(FD){const pr=rows.filter(x=>key(x.d)<key(L.s)&&x.o.some(v=>v!=null));
+    if(pr.length)OF=Math.max(...pr[pr.length-1].o.filter(v=>v!=null));
+    else{const f0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.o.some(v=>v!=null));if(f0)OF=Math.min(...f0.o.filter(v=>v!=null))}}
+ // титул, корінець
+ P(M1,'G1',[{m:'raw',v:L.e.slice(0,2)},C1(L.e.slice(3,5))]);P(M1,'K1',[null,EN(comp(F.instr,14),2)]);P(M1,'B2',[S1(4,L.mk),S1(1,L.pl),null]);P(M1,'E2',[S1(4,L.rt)]);
+ P(M1,'K3',[{m:'raw',v:' '+L.n}]);P(M1,'G5',[B(S1(2,comp(L.dr,8)))]);if(L.st)P(M1,'L5',[S1(2,comp(L.st,8))]);P(M1,'G7',[S1(1,L.rt)]);P(M1,'G8',[EN(comp(F.chief,8),2)]);
+ // рядки днів
+ const T=spx(F.tech),K=spx(F.ktp),tb=(T[0]+'_________'+T[1]).length,kb=(K[0]+' _________'+K[1]).length;
+ U.forEach((u,i)=>{const o=u.r.o.filter(v=>v!=null),r=14+i;P(M1,'G'+r,T[0]+'_________'+T[1]+'  '+u.d+'р',{al:'right',bp:tb});P(M1,'J'+r,K[0]+' _________'+K[1]+' '+u.d+'р',{al:'right',bp:kb});P(M1,'N'+r,Math.min(...o));P(M1,'P'+r,Math.max(...o))});
+ for(let i=U.length;i<NW;i++){const e='“      “       '+L.e.slice(6)+'р ';P(M1,'G'+(14+i),e,{al:'right'});P(M1,'J'+(14+i),e,{al:'right'})}
+ if(NT){P(M1,'N14',OD);P(M1,'P14',OD)}if(FD&&OF!=null)P(M1,'N14',OF);
+ const z=t=>String(t||'').replace(/^0(\d:)/,'$1')||'     ';P(M1,'N12',tm(z(L.ts||'8:00'),sh(L.s)),{pt:7});P(M1,'P12',tm(z(L.te||'8:00'),sh(L.e)),{pt:7});
+ if(U.length){const f=U[0],l=U[U.length-1];P(M1,'O12',tm(z(f.y.t1),sh(f.d)),{pt:8});const nx=/\+$/.test(l.y.t2||'');P(M1,'Q12',tm(z(String(l.y.t2||'').replace(/\+$/,'')),sh(nx?add(l.d,1):l.d)),{pt:8})}
+ P(M1,'G'+R26,L.dn);P(M1,'H'+R26,L.dd?sh(L.dd):'');P(M1,'I'+R26,L.bs);P(M1,'J'+R26,L.mk);P(M1,'L'+R26,L.pl);P(M1,'O'+R26,L.gr);P(M1,'P'+R26,L.cg);
+ const tn=U.reduce((s,u)=>s+(u.y.tn||0),0);if(tn)P(M1,'Q'+R26,tn);
+ // зворотний бік: рядок на кожну поїздку
+ let k=0,km=0,tl=0,wmT=0,wlT=0;const nrm=String(no.base).replace('.',','),wu=+((S.warm&&S.warm[c])||0),CAP=W2?36:24;
+ U.forEach(u=>{const sg=[0,1,2,3,4,5].filter(i=>u.r.o[2*i]!=null&&u.r.o[2*i+1]!=null).sort((a,b)=>u.r.o[2*a]-u.r.o[2*b]),rts=(u.y.rt||'').split(/\s*\/\s*/);
+  const r0=6+k;sg.forEach((m,j)=>{if(k>=CAP)return;const r=6+k++,a=u.r.o[2*m],b=u.r.o[2*m+1],ad=no.adj[m%3]||0,res=(b-a)*no.base/100*(1+ad/100),dm=u.d.slice(0,5),o8={pt:8};km+=b-a;tl+=Math.round(res*100)/100;
+   const hm=!!u.y.m,mm=hm?(u.y.m[m]||{}):{},T1=hm?mm.t1:(j===0?u.y.t1:''),T2=hm?mm.t2:(j===sg.length-1?u.y.t2:'');P(M2,'A'+r,hm?(mm.rt||''):(rts[j]||rts[0]||''),o8);if(T1)P(M2,'D'+r,tm(T1,dm),{pt:6});if(T2){const nx=/\+$/.test(T2);P(M2,'E'+r,tm(T2.replace(/\+$/,''),nx?add(u.d,1).slice(0,5):dm),{pt:6})}
+   P(M2,'H'+r,b-a,o8);P(M2,'I'+r,'Х',o8);P(M2,'J'+r,nrm,o8);P(M2,'K'+r,'/',o8);P(M2,'L'+r,ad>0?'100+':ad<0?'100-':'100=',o8);P(M2,'M'+r,ad?Math.abs(ad)+'%=':'',o8);P(M2,'N'+r,fc(res),{pt:8,al:'right'});P(M2,'P'+r,a+'   -   '+b,{pt:b-a>=0&&String(a+b).length>12?8:9})});
+  const wm=+(u.y.wm)||0;if(wm>0){const wl=wu?wm/60*wu:0;wmT+=wm;wlT+=wl;if(6+k>r0)P(M2,'O'+r0,wm+' хв',{pt:8})}});
+ if(FD&&OF!=null)P(M2,'P6',OF+'   -   ',{pt:9});
+ if(k){P(M2,'A'+(30+O2),'Всього:',{pt:8,al:'right'});P(M2,'H'+(30+O2),km,{pt:8});P(M2,'N'+(30+O2),fc(tl+wlT),{pt:8});if(wmT>0)P(M2,'O'+(30+O2),wmT+' хв',{pt:8})}
+ // пальне (розділ 1)
+ if(FD){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
+   if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+   P(M1,'G'+R29,'ДП');if(b0!=null)P(M1,'I'+R29,fc(b0));P(M1,'O'+R29,nrm+'л/100км')}
+  else if(NT){const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||rows.filter(x=>key(x.d)<=key(L.e)).slice(-1)[0],i=r0?rows.indexOf(r0):-1;let b0=null;
+  if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else if(i===0)b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+  const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0);
+  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));if(fu)P(M1,'L'+R29,fc(b0+fu))}P(M1,'O'+R29,nrm+'л/100км');
+  fr.slice(0,4).forEach((x,j)=>P(M1,'K'+(R29+j),String(Math.round(x.f*100)/100).replace('.',',')+'л______'+sh(x.d)))}
+ else if(U.length){
+  // «Наявність перед виїздом» — на початок періоду листа; усі заправки періоду йдуть окремими рядками «Отримано»
+  const r0=rows.find(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e))||U[0].r,i=rows.indexOf(r0);let b0=null;
+  if(i>0){for(let j=i-1;j>=0;j--)if(rows[j].l!=null){b0=rows[j].l;break}}else b0=(r0.l||0)+(r0.s||0)-(r0.f||0);
+  const fr=rows.filter(x=>key(x.d)>=key(L.s)&&key(x.d)<=key(L.e)&&x.f>0),fu=fr.reduce((s,x)=>s+x.f,0),q2=v=>String(Math.round(v*100)/100).replace('.',',');
+  P(M1,'G'+R29,'ДП');if(b0!=null){P(M1,'I'+R29,fc(b0));P(M1,'L'+R29,fc(b0+fu-tl-wlT))}P(M1,'N'+R29,fc(tl));P(M1,'O'+R29,nrm+'л/100км');
+  if(wlT>0){P(M1,'G'+(R29+3),'Прогрів');P(M1,'N'+(R29+3),fc(wlT));P(M1,'O'+(R29+3),String(wu).replace('.',',')+'л/год')}
+  const rc=fr.length>4?fr.slice(0,3).concat([{f:fr.slice(3).reduce((s,x)=>s+x.f,0),d:fr[fr.length-1].d}]):fr;
+  rc.forEach((x,j)=>P(M1,'K'+(R29+j),q2(x.f)+'л______'+sh(x.d)))}
+ // низ зворотного боку
+ P(M2,'A'+(32+O2),[B(S1(2,comp(L.dr,8)?comp(L.dr,8)+' ':''))]);P(M2,'A'+(34+O2),[B(S1(2,comp(F.check,9)))]);P(M2,'A'+(36+O2),[{m:'pad',l:1,r:1,v:L.e.slice(0,2)},{m:'pad',l:7,r:6,v:L.e.slice(3,5)}]);
+ const LMX=(pi,a)=>{const m=/^([A-Z]+)(\d+)$/.exec(a);if(!m)return null;let r=+m[2];const T=LMW[pi];if(pi===0){if(OFS&&r>23)r=r<=23+OFS?23:r-OFS;return T[m[1]+r]||null}return T[m[1]+'*']||null};
+ [M1,M2].forEach((M,pi)=>M.forEach(e=>{if(Array.isArray(e[1]))return;const q=LMX(pi,e[0]);if(!q)return;const sx=String(e[1]),o=e[2]||(e[2]={}),p0=o.pt||q[1];let p=p0;while(p>6&&sx.length*p*1.311*(o.bp?.56:.52)>q[0]-6)p-=.5;if(p<p0)o.pt=p}));
+ return[M1,M2,{trips:U.length,wm:wmT,wl:wlT}]}
+function letterMaps_(S,L){
+  const F=Object.assign({tech:'ст.л-нт Прізвище',ktp:'с-нт Прізвище',instr:'п/п-к Прізвище',chief:'м-р Прізвище',check:'ком. роти ст.л-нт Прізвище'},S.cfg||{});
+  return lmBuild(S,L,F,{key:key_,add:add_});
+}
+function slots_(cell,specs,o){
+  const rv=cell.getRichTextValue();if(!rv)return;let i=0,txt='';const spans=[],marks=[];
+  rv.getRuns().forEach(run=>{const src=run.getText(),st=run.getTextStyle(),re=/_{3,}/g;let t='',p=0,m;
+    while((m=re.exec(src))){t+=src.slice(p,m.index);const sp=specs[i++],x=lmSlot(m[0].length,sp);
+      if(x==null)t+=m[0];else{const j=sp&&sp.v?x.indexOf(sp.v):-1;if(j>=0)marks.push([txt.length+t.length+j,sp.v.length,!!sp.b,st]);t+=x}p=m.index+m[0].length}
+    t+=src.slice(p);spans.push([txt.length,txt.length+t.length,st]);txt+=t});
+  const b=SpreadsheetApp.newRichTextValue().setText(txt);spans.forEach(s=>{if(s[1]>s[0])b.setTextStyle(s[0],s[1],s[2])});
+  marks.forEach(k=>{if(!k[2]&&!o.hand)return;const ts=k[3].copy();if(k[2])ts.setBold(true);if(o.hand)ts.setFontFamily('Caveat');b.setTextStyle(k[0],k[0]+k[1],ts.build())});
+  cell.setRichTextValue(b.build())}
+function fill_(sh,map,o){o=o||{};map.forEach(e=>{const r=sh.getRange(e[0]),q=e[2]||{};if(Array.isArray(e[1]))return slots_(r,e[1],o);
+  const v=String(e[1]);r.setNumberFormat('@').setHorizontalAlignment(q.al||'center');if(q.pt)r.setFontSize(q.pt);if(o.hand)r.setFontFamily('Caveat');
+  if(q.bp){const bs=SpreadsheetApp.newTextStyle().setBold(true);if(o.hand)bs.setFontFamily('Caveat');r.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).setTextStyle(0,Math.min(q.bp,v.length),bs.build()).build())}else r.setValue(v)})}
+function trim_(sh,rc){if(sh.getMaxColumns()>rc[1])sh.deleteColumns(rc[1]+1,sh.getMaxColumns()-rc[1]);if(sh.getMaxRows()>rc[0])sh.deleteRows(rc[0]+1,sh.getMaxRows()-rc[0])}
+function sheet15_(src){
+  let s=src.getSheetByName('Бланк1_15');if(s)return s;
+  const b=src.getSheetByName('Бланк1');if(!b)throw new Error('У таблиці немає аркуша «Бланк1»');
+  s=b.copyTo(src).setName('Бланк1_15');
+  try{
+    let sum=0;for(let r=14;r<=23;r++)sum+=s.getRowHeight(r);
+    const h=Math.max(8,Math.round(sum/15));
+    s.insertRowsAfter(23,5);
+    for(let r=24;r<=28;r++)s.getRange(23,7,1,11).copyTo(s.getRange(r,7));
+    for(let r=14;r<=28;r++)s.setRowHeight(r,h);
+    s.getRange(14,7,15,11).setFontSize(7);
+    SpreadsheetApp.flush();
+  }catch(e){try{src.deleteSheet(s)}catch(x){}throw new Error('Не вдалося створити аркуш «Бланк1_15»: '+(e.message||e))}
+  return s}
+function sheet34_(src){
+  let s=src.getSheetByName('Бланк2_34');if(s)return s;
+  const b=src.getSheetByName('Бланк2');if(!b)throw new Error('У таблиці немає аркуша «Бланк2»');
+  s=b.copyTo(src).setName('Бланк2_34');
+  try{
+    let sum=0;for(let r=6;r<=27;r++)sum+=s.getRowHeight(r);
+    const h=Math.max(8,Math.round(sum/34));
+    s.insertRowsAfter(27,12);
+    for(let r=28;r<=39;r++)s.getRange(27,1,1,s.getMaxColumns()).copyTo(s.getRange(r,1));
+    for(let r=6;r<=39;r++)s.setRowHeight(r,h);
+    s.getRange(6,1,34,16).setFontSize(7);
+    SpreadsheetApp.flush();
+  }catch(e){try{src.deleteSheet(s)}catch(x){}throw new Error('Не вдалося створити аркуш «Бланк2_34»: '+(e.message||e))}
+  return s}
+function pdf_(u,b){
+  const S=state_(u,b.token),L=S.lets.filter(x=>String(x.n)===String(b.n)&&x.c===b.c)[0];if(!L)throw new Error('Лист не знайдено');
+  const src=SpreadsheetApp.getActive(),t1=src.getSheetByName('Бланк1'),t2=src.getSheetByName('Бланк2');
+  if(!t1||!t2)throw new Error('У таблиці немає аркушів «Бланк1» і «Бланк2»');
+  const wd15=String(L.wd)==='1',w2=String(L.w2)==='1',tpl1=wd15?sheet15_(src):t1,tpl2=w2?sheet34_(src):t2;
+  const LX=String(b.fd)==='1'?Object.assign({},L,{fd:'1'}):L,maps=letterMaps_(S,LX),tmp=SpreadsheetApp.create('tmp_pdf_'+Date.now()),id=tmp.getId();
+  try{
+    const cp=[tpl1,tpl2].map((t,i)=>{const c=t.copyTo(tmp);c.setName('Лист'+(i+1));return c});
+    tmp.deleteSheet(tmp.getSheets()[0]);
+    const un=String((S.cfg&&S.cfg.unit)||'').trim(),LEG_U=String.fromCharCode(1040)+'7035';cp[0].createTextFinder('{unit}').matchCase(true).replaceAllWith(un);if(un&&un!==LEG_U)cp[0].createTextFinder(LEG_U).matchCase(true).replaceAllWith(un);
+    const hand=String((S.cfg&&S.cfg.hand)||'')==='1';
+    if(un)cp[0].createTextFinder(un).matchCase(true).findAll().forEach(r=>{const rv=r.getRichTextValue(),v=rv?rv.getText():'',j=v.indexOf(un);if(j<0)return;const ts=rv.getTextStyle(j,j+un.length).copy().setBold(true);if(hand)ts.setFontFamily('Caveat');r.setRichTextValue(rv.copy().setTextStyle(j,j+un.length,ts.build()).build())});
+    cp.forEach((sh,i)=>{trim_(sh,i?[w2?48:36,22]:[wd15?37:32,17]);fill_(sh,maps[i],{hand})});
+    SpreadsheetApp.flush();
+    const xl=b.fmt==='xlsx',url=xl?('https://docs.google.com/spreadsheets/d/'+id+'/export?format=xlsx'):'https://docs.google.com/spreadsheets/d/'+id+'/export?format=pdf&size=A4&portrait=false&scale=4&gridlines=false&printtitle=false&sheetnames=false&pagenumbers=false&fzr=false&top_margin=0.25&bottom_margin=0.25&left_margin=0.25&right_margin=0.25&horizontal_alignment=CENTER&vertical_alignment=TOP';
+    const r=UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+    if(r.getResponseCode()!==200)throw new Error('Експорт '+(xl?'Excel':'PDF')+': код '+r.getResponseCode());
+    if(xl)return{xlsx:Utilities.base64Encode(r.getBlob().getBytes()),name:'Дорожній лист '+L.n+'.xlsx',token:b.token};
+    return{pdf:Utilities.base64Encode(r.getBlob().getBytes()),name:'Дорожній лист '+L.n+'.pdf',token:b.token};
+  }finally{try{DriveApp.getFileById(id).setTrashed(true)}catch(e){}}
+}
+
+// ---------- вхід ----------
+function handle_(b){
+  if(b.type==='status')return{setup:needsSetup_()};
+  if(b.type==='setup')return setup_(b);
+  if(b.type==='login'){
+    const cache=CacheService.getScriptCache(),k='f_'+String(b.login||'').toLowerCase().trim(),n=+cache.get(k)||0;
+    if(n>=5)return{error:'locked'};
+    const u=users_().filter(x=>x.login.toLowerCase()===String(b.login||'').toLowerCase().trim()&&x.pass!==''&&pwOk_(x.pass,b.password))[0];
+    if(!u){cache.put(k,String(n+1),600);return{error:'bad'}}
+    cache.remove(k);
+    if(!pwHashed_(u.pass)){try{sh_('u').getRange(u._r,2).setNumberFormat('@').setValue(pwMake_(b.password))}catch(e){}}
+    migrate_();return state_(u,mkTok_(u.login));
+  }
+  const lg=chkTok_(b.token);if(!lg)return{error:'auth'};
+  const u=users_().filter(x=>x.login===lg)[0];if(!u)return{error:'auth'};
+  migrate_();
+  if(b.type==='read')return state_(u,b.token);
+  if(b.type==='pdf')return pdf_(u,b);
+  if(b.type==='tg')return tg_(u,b);
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{write_(b,u);SpreadsheetApp.flush();return state_(u,b.token)}finally{lock.releaseLock()}
+}
+function doPost(e){let out;try{out=handle_(JSON.parse(e.postData.contents))}catch(err){out={error:String(err.message||err)}}
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)}
+function doGet(){return ContentService.createTextOutput('Автопарк: сервер працює')}
+
+// =====================================================================
+// ПЕРШИЙ ЗАПУСК: «Новий користувач». Створює всі аркуші, бланки і першого адміна.
+// =====================================================================
+function needsSetup_(){
+  const s=SpreadsheetApp.getActive().getSheetByName(TAB.u);
+  if(!s||s.getLastRow()<2)return true;
+  return !s.getRange(2,1,s.getLastRow()-1,2).getValues().some(r=>String(r[0]).trim()&&String(r[1])!=='');
+}
+function mkSheet_(ss,name,head,textCols){
+  let s=ss.getSheetByName(name);if(!s)s=ss.insertSheet(name);
+  s.clear();s.getRange(1,1,1,head.length).setValues([head]).setFontWeight('bold');s.setFrozenRows(1);
+  (textCols||[]).forEach(c=>s.getRange(1,c,s.getMaxRows(),1).setNumberFormat('@'));
+  for(let i=1;i<=head.length;i++)s.setColumnWidth(i,i===1?150:130);
+  return s;
+}
+function buildBlanks_(ss){
+  const boundary='x'+Utilities.getUuid().replace(/-/g,''),bytes=Utilities.base64Decode(BLANKS_XLSX_B64.replace(/\s+/g,''));
+  const pre=Utilities.newBlob('--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:'tmp_blanks_'+Date.now(),mimeType:'application/vnd.google-apps.spreadsheet'})+'\r\n--'+boundary+'\r\nContent-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n').getBytes();
+  const post=Utilities.newBlob('\r\n--'+boundary+'--').getBytes();
+  const r=UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'post',contentType:'multipart/related; boundary='+boundary,payload:pre.concat(bytes,post),headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+  if(r.getResponseCode()>=300)throw new Error('Drive '+r.getResponseCode()+': '+r.getContentText().slice(0,160));
+  const id=JSON.parse(r.getContentText()).id;
+  try{
+    const tmp=SpreadsheetApp.openById(id);
+    ['Бланк1','Бланк2'].forEach(n=>{const s=tmp.getSheetByName(n);if(!s)throw new Error('У шаблоні немає '+n);const old=ss.getSheetByName(n);if(old)ss.deleteSheet(old);s.copyTo(ss).setName(n)});
+  }finally{try{DriveApp.getFileById(id).setTrashed(true)}catch(e){}}
+}
+function setup_(b){
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    if(!needsSetup_())return{error:'already'};
+    const L=String(b.login||'').trim(),P=String(b.password||'');
+    if(!L||P.length<4)return{error:'Впишіть логін і пароль (щонайменше 4 символи)'};
+    const ss=SpreadsheetApp.getActive(),before=ss.getSheets();
+    const u=mkSheet_(ss,TAB.u,['Логін','Пароль','Роль (admin, driver або viewer)','Авто (для водія; через кому; «Генератор» — усі генератори; «⚡Назва» — конкретний генератор)'],[1,2,3,4]);
+    u.getRange(2,1,1,4).setValues([[L,pwMake_(P),'admin','']]);
+    mkSheet_(ss,TAB.c,['Авто','Номерний знак','Бак, л','Норма л/100 км','Місто, %','Траса, %','Бездоріжжя, %','Ставка місто','Ставка траса','Ставка бездоріжжя','Початковий залишок, л','Перший день','Логотип','Пальне'],[1,2,12]);
+    mkSheet_(ss,TAB.d,['Авто','Дата','Маршрут','Виїзд','Приїзд','Вантаж','Маса, т'].concat(DAY_M,DAY_M2),[1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]);
+    mkSheet_(ss,TAB.l,LET_H,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]);
+    const st=mkSheet_(ss,TAB.s,['Ключ','Значення'],[1,2]);
+    st.getRange(2,1,6,2).setValues([['unit',String(b.unit||'').trim()],['tech','ст.л-нт Прізвище'],['ktp','с-нт Прізвище'],['instr','п/п-к Прізвище'],['chief','м-р Прізвище'],['check','ком. роти ст.л-нт Прізвище']]);
+    gsh_();
+    let warn='';
+    try{buildBlanks_(ss)}catch(e){
+      warn='Бланки не вдалося створити автоматично ('+(e.message||e)+'). Створено порожні аркуші «Бланк1» і «Бланк2» — скопіюйте в них оригінальні бланки.';
+      ['Бланк1','Бланк2'].forEach(n=>{if(!ss.getSheetByName(n))ss.insertSheet(n)});
+    }
+    const info=ss.getSheetByName('Читай мене')||ss.insertSheet('Читай мене');
+    info.clear();info.getRange(1,1,5,1).setValues([['Автопарк: таблиця-база для додатка.'],[''],['Аркуші з даними вручну не редагуйте: з ними працює додаток.'],['Користувачів і доступи змінюйте в додатку (Налаштування → Користувачі).'],['Доступ до цієї таблиці давайте лише тим, хто має бачити всі паролі й дані.']]);
+    before.forEach(s=>{try{if(['Аркуш1','Лист1','Sheet1'].indexOf(s.getName())>=0&&s.getLastRow()===0&&ss.getSheets().length>1)ss.deleteSheet(s)}catch(e){}});
+    SpreadsheetApp.flush();
+    const me=users_().filter(x=>x.login===L)[0];
+    const out=state_(me,mkTok_(me.login));if(warn)out.warn=warn;return out;
+  }finally{lock.releaseLock()}
+}
+
+// Шаблон бланків (Бланк1 + Бланк2) у форматі xlsx, base64. Номер частини в бланку позначено {unit}.
+const BLANKS_XLSX_B64=`
+UEsDBBQAAAAIAE5ail1Gx01IlQAAAM0AAAAQAAAAZG9jUHJvcHMvYXBwLnhtbE3PTQvCMAwG4L9SdreZih6kDkQ9ip68zy51hbYp
+bYT67+0EP255ecgboi6JIia2mEXxLuRtMzLHDUDWI/o+y8qhiqHke64x3YGMsRoPpB8eA8OibdeAhTEMOMzit7Dp1C5GZ3XPlkJ3
+sjpRJsPiWDQ6sScfq9wcChDneiU+ixNLOZcrBf+LU8sVU57mym/8ZAW/B7oXUEsDBBQAAAAIAE5ail2+5dwP8gAAACsCAAARAAAA
+ZG9jUHJvcHMvY29yZS54bWzNks9OwzAMh18F5d66yaQBUdcLaKchITEJxC1KvC1a80eJUbu3py1bB4IH4Bj7l8+fJdc6Sh0SPqcQ
+MZHFfNO71mep44odiKIEyPqATuVySPihuQvJKRqeaQ9R6aPaI4iqWoJDUkaRghFYxJnImtpoqRMqCumMN3rGx4/UTjCjAVt06CkD
+LzmwZpwYT31bwxUwwgiTy18FNDNxqv6JnTrAzsk+2znVdV3ZLabcsAOHt6fNy7RuYX0m5TUOv7KVdIq4YpfJr4uHx+2aNaISy4KL
+gldbziW/k+L2fXT94XcVdsHYnf1nxvffjC+CTQ2/7qL5BFBLAwQUAAAACABOWopdZaOBYSgDAACtDgAAEwAAAHhsL3RoZW1lL3Ro
+ZW1lMS54bWzNV9tu3CAQ/YL+A+K9wde9KbtRsptVH1pV6rbqM7HxpcHYAjZp/r4Ye218S6JmI2VfAuMzhzMzwJDLq78ZBQ+EizRn
+a2hfWBAQFuRhyuI1/PVz/3kBgZCYhZjmjKzhExHwavPpEq9kQjIClDsTK7yGiZTFCiERKDMWF3lBmPoW5TzDUk15jEKOHxVtRpFj
+WTOU4ZTB2p+/xj+PojQguzw4ZoTJioQTiqWSLpK0EBAwnCmNh4QQKeDmJPKWktJDlIaA8kOglQ+w4b1d/hE8vttSDh4wXUNL/yDa
+XKIGQOUQt9e/GlcDwnvnJT6n4hvienwagINARTFc23MW/t6rsQaoGg65b6891/U7eIPfHWq5udlaXX63xXsDvOtdL3y3g/davD8S
+62xn2R283+Jnw3hnN7vtrIPXoISm7H6Atm3f325rdAOJcvrlZXiLQsbOqfyZnNpHGf6T870C6OKq7cmAfCpIhAOFu+YppiU9XhE8
+bg/EmB31iLOUvdMqLTEyA9VhZ92ov+sjqaOOUkoP8omSr0JLEjlNw70y6ol2apJcJGpYL9fBxRzrMeC5/J3K5JDgQi1j6xViUVPH
+AhS5UIcJTnLrpByzb3l4Kuvp3CkHLFu75Td2lUJZWWfz9pA29HoWC1OAr0lfL8JYrCvCHRExd18nwrbOpWI5omJhP6cCGVVRBwXg
+smv4XqUIiABTEpZ1qvxP1T17paeS2Q3bGQlv6Z2t0h0RxnbrijC2YYJD0jefudbL5XipnVEZ88V71BoN7wbKujPwqM6c6yuaABdr
+GKnrTA2zQvEJFkOAaaweJ4GsE/0/N0vBhdxhkVQw/amKP0sl4YCmmdrrZhkoa7XZztz6uOKW1sfLHOoXmUQRCeSEpZ2qbxXJ6Nc3
+gstJflSiD0n4CO7okf/AKlH+3C4TGKZCNtkMU25s7jaLveuqPoojLzz9gKFFguuOYl7mFVyPGzlGHFppPyo0lsK7eH+OrvuyU+/S
+nGgg88lb7P2avKHKHVflj951y4X1fJd4e0MwpC3Gpbnj0qZ6xxkfBMZys4m8OZPVfGM36O9aZLwr9az3T9vJsvkHUEsDBBQAAAAI
+AE5ail03FbCqyhoAAD81AQAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1s7Z1rc9s4loa/+1eovFVT3VW9MXEHnMRV3emO44tk
+aXovH6c8iTpxjWNnbWUyM1v735eSSJmQQZh44ri6dkcfIouHAIFzXlz4AGRefLm++cvth/l8Mfrbx8ur25e7HxaLT/t7e7dvP8w/
+nt8+u/40v6otv13ffDxf1D9v3u/dfrqZn79bJfp4uSeryu59PL+42j14sTo2vTl4cf15cXlxNZ/ejG4/f/x4fvP3n+aX119e7ord
+9sAfL95/WCwP7B28+HT+fv7rfPHvn6Y39a+9TS7vLj7Or24vrq9GN/PfXu7+KPZnSi4TrM74j4v5l9vO36NlVf58ff2X5Y+jdy93
+q2WJ5pfzt4tlFuf111/nr+aXl8uc6nL8V5Pp7uaay4Tdv9vcX68qX1fmz+e381fXl/958W7x4eWu3x29m/92/vlycXdMyGdWbY7/
+8frLm3lTUbM7evv5dnH9cXNkeeG315e3q39HX9YZyGfet2e2edaFXfz9cv5y14Xd0ceLq9Whj+d/e7mrmzzuUjvzcGrTpDZbqc2q
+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
+Oo5ITgv7VwVOGptNb2R6zP3j/S/na953MeBNMndxv9uH/ah73L+7k078CE28dak3quXbkh7ev771GPc31mW6Autmd+/VEdH8MHMj
+5JOby7aeJI0f89rq0W23Jluv/UtO5MYZ1U9aH+YmSENGr3gSnNuCfVYctk3X1fQG/n5xNvG62024M/rDPX+3LSp65LdKdsrTQZ6J
+e1ibCLGPptp909QB1zKxi5PT5UHzi9yIO3yJUmaWKBtbembavzR21NhCcmbav0x3ksnzNJPnOJPnJJPnWcY2zdhmaVv8EqnhS38q
+s/TX2JIRUP1LTkeNLRkB1b/8dZLJ8zST5ziT5yST51nGNs3YZmlbHIHhS2oqs6TW2NIR6F/KOWps6Qj0LyudZPI8zeQ5zuQ5yeR5
+lrFNM7ZZ2hZHYPhSlcosVTW2dAT6l0iOGls6Av3LNSeZPE8zeY4zeU4yeZ5lbNOMbZa2xREY8i67OIUuTjHkFVZxiiEvS4pTDHm9
+TJxiyGtT4hRDXqARvwKuKk4x5EnBOMWQ9zHHKYpjrotjrotjrotjrotjrotjrotjbopjbopjbopjbopjbopjbopjbopjbopjbopj
+bopjbotjbotjbotjbotjbotjbotjbotjbotjbotjbotj7opj7opj7opj7opj7opj7opj7opj7opj7opj7opj7otj7otj7otj7otj
+7otj7otj7otj7otj7otj7otjHopjHopjHopjHopjHopjHopjHopjHopjHopjHopjLqrioIuqOOqiKg67qIrjLqriwIuqOPKiKg69
+qIpjL6ri4IuqPPqiPPqD3vCylaQ8+qI8+qI8+qI8+qI8+qI8+qI8+qI8+rI8+rI8+rI8+rI8+rI8+rI8+rI8+rI8+rI8+rI8+qo8
++qo8+qo8+uWkTpSjOlHO6kQ5rBPltE6U4zpRzutEObAT5cROlCM7Uc7sRDm0E+XUTpRjO1HO7UQ5uBPl5E6UoztRzu5EObwT5fRO
+lOM7Uc7vRDnAE+UET5QjPFHO8EQ5xBPlFE+UYzxRzvFEOcgT5SRPlKM8Uc7yRDnME+U0T5TjPFHO80Q50BPlRE+UIz1RzvREOdQT
+5VRPlGM9Uc71RDnYE+VkT5SjPVHO9kQ53BPldE+U4z1RzvdEOeAT5YRPlCM+Uc74RDnkE+WUT5RjPlHO+UQ56BPlpE+Uoz5Rzvpk
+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
+9YiLesRFPeKiHnFRj7ioR1zUIy7qERf1iIt6xEU94qIecVGPuKhHXNQjLuoRF/WIi3rERT3ioh5xUY+4qEdc1CMu6hEX9YiLesRF
+PeKiHnFRj7ioR1zUIy7qERf1iIt6xEU94qIecVGPuKhHXNQjLuoRF/WIi3rERT3ioh5xUY+4qEdc1CMu6hEX9YiLesRFPeKiHnFR
+j7ioR1zUIy7qERf1iIt6xEU94qIecVGPuKhHXNQjLuoRF/WIi3rERT3ioh5xUY+4qEdc1CMu6hEX9YiLesRFPeKiAXHRgLhoQFw0
+IC4aEBcNiIsGxEUD4qIBcdGAuGhAXDQgLhoQFw2IiwbERQPiogFx0YC4aEBcNCAuGhAXDYiLBsRFA+KiAXHRgLhoQFw0IC4aEBcN
+iIsGxEUD4qIBcdGAuGhAXDQgLhoQFw2IiwbERQPiogFx0YC4aEBcNCAuGhAXDYiLBsRFA+KiAXHRgLhoQFw0IC4aEBcNiIsGxEUD
+4qIBcdGAuGhAXDQgLhoQFw2IiwbERQPiogFx0YC4aEBcNCAuGhAXDYiLBsRFA+KiAXHRgLhoQFw0IC4aEBcNiIsGxEUD4qIBcdGA
+uGhAXDQgLhoQFw2IiwbERQPiogFx0YC4aEBcNCAuGhAXDYiLBsRFA+KiAXHRgLhoQFw0IC4qqjIwunf7YT5f/Hy+OD948XF+837+
+an55eTt6e/35arF8x+lu5/DoZv7by90jVe0f13fKe/csx1Luj6VMWA5F2D8SIWE5Nfszkzqu6rxUKq+pqPZnInX913L/dTLJofD1
+5X0yszqvVArp9mfSJSsp6kom04j943RedVapKkpf55Qq1XFdxbFQSUudJlmTV3L/VU/lTV35lI9/kfu/JJMcS1WXLHX9Q78/S139
+UOj6IjphOdH7s9TxY+HqmqQ8fCL2z1J+PKolcZws749y/8d03esopi5xKKv9I5nUcF2RcbIiR3W4jpPhmtj9qU3mFeq8Uqo/lnb/
+RKbSnNata5xsXYfC1i5OppH1dWTqOod1izzqaZG1B5ISO5R1xGQyZNLUpU4paVLndpZsk2/qiqbKfFhnlcppKlTdIlPlOqk1mW4S
+pvZyKq/DuqkeJZvqpL7KWfIqp6pu3iopv9rLx0kvn4T9adr7qr5+ssy1/sZJ/R3WzeIo2SyO6/iPk/E/qst8nCzzT3L/p2TD+Fnu
+/7w27N31+gcvPp2/n4/Pb95fXN2OLue/1SNA9UwJXd/EWlnPBIRcvSr7Zj2WpEyL609Lg1RWyko7qXUVVv+Z9Z+vF/UwlLZ9mJ+/
+m9djVz1w/XZ9vVj/ubcuza/zxedPo+ubi/nV4nxxcX31cvfy/Ord7dvzT/Pd0af635tfL/4xr4fLemR7e365/GsVi70v1zd/WQ1u
+B/8LUEsDBBQAAAAIAE5ail20eQTZ6BoAAHM/AQAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1s7Z1ZcxRJlkbf+RVparOybrMa
+lL67qwAzCsh9JZd5HFNDVoG1kBhJVXT3r59QLiIjcb9knumafhkeSlKe8Fg8PvcInUs5z77c3P7t7sNqdd/4+6er67vnZx/u7z9f
+nJ/fvfuw+nR59/Tm8+q6Ir/c3H66vK9+vP31/O7z7ery/brRp6tz3Wz680+XH6/PXjxbfza5ffHs5rf7q4/Xq8lt4+63T58ub//x
+8+rq5svzM3W2++Dtx18/3D98cP7i2efLX1ez1f3i8+S2+un8cS/vP35aXd99vLlu3K5+eX72Ul0sjX9osN5i+XH15W7v+8bDpfz1
+5uZvDz903z8/az6c0epq9e7+YReX1ZffV69WV1cPe6rO47+3Oz17POZDw/3vd3tvrS++upi/Xt6tXt1c/efH9/cfnp/Fs8b71S+X
+v13df/1M6afePH7+9uZLZ7W9UHfWePfb3f3Np8dPHg787ubqbv3fxpfNDtJTE5t7f9Su2e4A1Znf/+Nq9fwspLPGp4/X648+Xf79
++ZnZ7nC3K/80uO+3ttvW7qC1eXpEY79tHA4au6cxfr913LaO5NBp21jpw2Mf0WNm1/iwz447cbXrtOqb0w/udo0Pu1zFpw9n9t0d
+7Hpd+YMd6OPOPuzap2/amyPa6+a2ffXNYftjEqd3gdXqoL096vq13rU/vPXhuOPv7r5e99/5ZgyuR/rry/vLF89ub740btdNH8ap
+Vnt7/Tp4G3frXVbHf9j25eYDX51aRR/mwvN3W/RzGb0qo9dl9KaMWltk1ujj9cMkPLu/rTb5WF3i/Qv99Ic/qabzPz18iZsvwez/
+lJqbD/VPjfWndvfjGm4bbraJbvfTs/P76iQeDvF4Ju3ySXbKqFtGvTLql9GgjIZlNCqj8RbZb9Fki9y3aFHe4TKLzqsMPgZRb4Ko
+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
+`;
+
+// ---------- Telegram: щоденне сповіщення про залишки пального ----------
+// Токен бота — у «Властивостях скрипта» (TG_TOKEN), налаштування — TG_CFG. У таблицю й у додаток токен не потрапляє.
+const TGP=PropertiesService.getScriptProperties();
+const tgTok_=()=>TGP.getProperty('TG_TOKEN')||'';
+function tgCfg_(){let c={};try{c=JSON.parse(TGP.getProperty('TG_CFG')||'{}')}catch(e){}
+  return{on:!!c.on,hour:c.hour==null?7:+c.hour,chats:c.chats||[],known:c.known||[],bot:c.bot||'',last:c.last||''}}
+const tgSave_=c=>TGP.setProperty('TG_CFG',JSON.stringify(c));
+const tgF_=n=>(Math.round(n*10)/10).toFixed(1).replace('.',',');
+function tgApi_(m,p){const t=tgTok_();if(!t)throw new Error('Спочатку вкажіть токен бота');
+  const r=UrlFetchApp.fetch('https://api.telegram.org/bot'+t+'/'+m,{method:'post',contentType:'application/json',payload:JSON.stringify(p||{}),muteHttpExceptions:true});
+  let j;try{j=JSON.parse(r.getContentText())}catch(e){throw new Error('Telegram: некоректна відповідь')}
+  if(!j.ok)throw new Error('Telegram: '+(j.description||r.getResponseCode()));return j.result}
+
+// текст сповіщення: залишок на ранок сьогодні (= на кінець вчорашнього дня); «мало» — менше 30 л (і авто, і генератори)
+function tgText_(){
+  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),yd=add_(today,-1),yk=key_(yd),sh=d=>d.slice(0,5);
+  const L=['🚛 АВТОПАРК МР','━━━━━━━━━━━━━━','⛽️ Залишок пального','на ранок '+sh(today),'━━━━━━━━━━━━━━','','🚗 Автомобілі'];
+  const foot=(u,f,t)=>['','📉 Використано за '+sh(yd)+': '+tgF_(u)+' л','⛽️ Заправлено за '+sh(yd)+': '+tgF_(f)+' л','📊 Залишок разом: '+tgF_(t)+' л'];
+  let u=0,f=0,t=0;const cs=cars_(),A=acc_(cs),DD=days_();
+  cs.forEach(c=>{
+    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d)),wmp={};DD.forEach(y=>{if(y.c===c.c&&y.wm)wmp[y.d]=y.wm});let bal=c.st;
+    rs.forEach((x,i)=>{if(key_(x.d)>yk)return;
+      const s=[0,1,2].reduce((a,m)=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return a+(q==null?0:q*c.rates[m]/100)},0)+((wmp[x.d]&&c.wu)?wmp[x.d]/60*c.wu:0);
+      if(i)bal=bal-s+(x.f||0);
+      if(x.d===yd){u+=s;f+=x.f||0}});
+    const low=bal<30;t+=bal; // мало = менше 30 л
+    L.push((low?'🔴 ':'🟢 ')+c.c+' · '+tgF_(bal)+' л');if(low)L.push('⚠️ мало пального')});
+  foot(u,f,t).forEach(x=>L.push(x));
+  const gs=gens_();
+  if(gs.length){let gu=0,gf=0,gt=0;L.push('','━━━━━━━━━━━━━━','⚡️ Генератори');
+    gs.forEach(g=>{let bal=g.st;
+      gen_(g).forEach(x=>{if(key_(x.d)<=yk)bal=x.b;if(x.d===yd){gu+=x.l||0;gf+=x.f||0}});
+      const low=bal<30;gt+=bal;
+      L.push((low?'🔴 ':'🟢 ')+g.name+' · '+tgF_(bal)+' л');if(low)L.push('⚠️ мало пального')});
+    foot(gu,gf,gt).forEach(x=>L.push(x))}
+  return L.join('\n')}
+
+function tgSend_(text,chats){let ok=0,fail=0,err='';
+  chats.forEach(id=>{try{tgApi_('sendMessage',{chat_id:id,text:text});ok++}catch(e){fail++;err=String(e.message||e)}});
+  return{ok,fail,err}}
+
+// викликається тригером щодня о вибраній годині
+function tgTick(){const c=tgCfg_();if(!c.on||!c.chats.length)return;
+  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy');if(c.last===today)return;
+  tgSend_(tgText_(),c.chats);c.last=today;tgSave_(c)}
+
+function tgTrig_(c){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='tgTick')ScriptApp.deleteTrigger(t)});
+  if(c.on)ScriptApp.newTrigger('tgTick').timeBased().atHour(c.hour).everyDays(1).inTimezone(TZ).create()}
+
+// дії з додатка (лише адмін)
+function tg_(u,b){
+  if(u.role!=='admin')return{error:'forbidden'};
+  let c=tgCfg_(),msg='';const a=b.a;
+  if(a==='token'){const t=String(b.tok||'').trim();if(!/^\d+:[\w-]{20,}$/.test(t))throw new Error('Невірний формат токена');
+    TGP.setProperty('TG_TOKEN',t);try{c.bot=tgApi_('getMe').username||''}catch(e){TGP.deleteProperty('TG_TOKEN');throw e}tgSave_(c)}
+  else if(a==='find'){const up=tgApi_('getUpdates',{limit:100}),have={};c.known.forEach(k=>have[k.id]=1);
+    up.forEach(x=>{const m=x.message||x.my_chat_member||x.channel_post,ch=m&&m.chat;if(!ch)return;const id=String(ch.id);
+      if(!have[id]){have[id]=1;c.known.push({id,name:ch.title||[ch.first_name,ch.last_name].filter(Boolean).join(' ')||ch.username||id})}});
+    tgSave_(c);msg='Знайдено: '+c.known.length}
+  else if(a==='save'){if(b.on&&!tgTok_())throw new Error('Спочатку вкажіть токен бота');
+    const kn={};c.known.forEach(k=>kn[k.id]=1);
+    c.on=!!b.on;c.hour=Math.max(0,Math.min(23,Math.floor(+b.hour)||0));c.chats=(b.chats||[]).map(String).filter(id=>kn[id]);
+    tgTrig_(c);tgSave_(c);msg='Збережено'}
+  else if(a==='test'){if(!c.chats.length)throw new Error('Оберіть отримувачів і збережіть');
+    const r=tgSend_(tgText_(),c.chats);msg='Надіслано: '+r.ok+(r.fail?', помилок: '+r.fail+' ('+r.err+')':'')}
+  c=tgCfg_();
+  return{msg,tg:{has:!!tgTok_(),bot:c.bot,on:c.on,hour:c.hour,chats:c.chats,known:c.known}}}
+
+
+// ---------- Резервна копія таблиці на Google Диск (щодня о 02:00) ----------
+// Один раз запустіть backupSetup() у редакторі: вона створить тригер і зробить першу копію.
+const BK_FOLDER='Резерв Автопарк',BK_KEEP=30;
+function backupNow_(){
+  const ss=SpreadsheetApp.getActive(),pre=ss.getName()+' · копія ',it=DriveApp.getFoldersByName(BK_FOLDER),dir=it.hasNext()?it.next():DriveApp.createFolder(BK_FOLDER);
+  DriveApp.getFileById(ss.getId()).makeCopy(pre+Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd HH:mm'),dir);
+  const fs=[],g=dir.getFiles();while(g.hasNext()){const x=g.next();if(x.getName().indexOf(pre)===0)fs.push(x)}
+  fs.sort((a,b)=>b.getDateCreated()-a.getDateCreated());
+  fs.slice(BK_KEEP).forEach(x=>x.setTrashed(true))}
+function backupDaily(){backupNow_()}
+function backupSetup(){
+  ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='backupDaily')ScriptApp.deleteTrigger(t)});
+  ScriptApp.newTrigger('backupDaily').timeBased().atHour(2).everyDays(1).inTimezone(TZ).create();
+  backupNow_();return 'Готово: щоденна копія о 02:00, перша копія створена в папці «'+BK_FOLDER+'»'}
