@@ -200,7 +200,7 @@ td.g{color:var(--grn)}td.z{font-weight:700}
 <div id="tabs" style="display:none"></div>
 <div id="main"></div>
 <nav id="nav"><i id="navpill"></i><button id="home" data-t="fleet" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2-5.2A2 2 0 0 1 6.9 6.5h10.2a2 2 0 0 1 1.9 1.3L21 13v4a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1h-11v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/></svg>Автопарк</button><button id="l" data-t="let"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Листи</button><button id="h" data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>Історія</button><button id="sb" data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Налаштування</button></nav>
-<div id="hist"><div class="bar"><b id="ht">Історія</b><select id="hs"></select><button id="hsel" class="sec">⚙️ Склад</button><button id="hc" class="sec">Закрити</button></div><div class="sum" id="hsum"></div><div id="hbody"></div></div>
+<div id="hist"><div class="bar"><button id="hback" class="sec" style="display:none">‹ Назад</button><b id="ht">Історія</b><select id="hs"></select><button id="hsel" class="sec">⚙️ Склад</button><button id="hc" class="sec">Закрити</button></div><div class="sum" id="hsum"></div><div id="hbody"></div></div>
 <div id="fs"><div id="fsp" class="fs-p"></div></div>
 <div id="cmg"><div class="bar"><button id="sback" class="sec" style="display:none">‹ Назад</button><b id="stt">Налаштування</b></div><div id="cmb"></div></div>
 <div id="let"><div class="bar"><button id="lback" class="sec">‹ Назад</button><b id="ltt">📄 Дорожній лист</b><select id="lsel" style="display:none"></select><button id="lc" class="sec">Закрити</button></div><div id="lmenu"></div><div id="lnew"></div><div id="lbar"></div><div id="lz"><div id="lp"></div></div></div>
@@ -1691,4 +1691,43 @@ body.pc .pcsum tbody{display:flex;gap:28px}
 body.pc .pcsum tr{display:flex;flex:1;justify-content:space-between;gap:12px}
 body.pc #hbody,body.pc #hsum,body.pc #hper{max-width:1400px;margin-left:auto;margin-right:auto}
 `;document.head.appendChild(st);upd()})();
+
+// ---------- Меню історії: Автомобілі · Генератори · ТО · Журнал ----------
+let HM='main',HPAR='main';
+function histChrome(mode){
+  const menu=mode==='menu';
+  const hp=$('#hper');if(hp)hp.style.display=menu?'none':'';
+  $('#hsum').style.display=menu?'none':'';
+  $('#hs').style.display='none';
+  $('#hsel').style.display=(!menu&&$('#hs').value==='rep')?'':'none';
+  $('#hback').style.display=(HM==='main')?'none':'';
+}
+function histTitle(){
+  const v=$('#hs').value;let t='Історія';
+  if(HM==='cars')t='Автомобілі';else if(HM==='gens')t='Генератори';
+  else if(v==='rep')t='Звіт по автопарку';else if(v==='tor')t='ТО';else if(v==='log')t='Журнал змін';
+  else if(/^\d+$/.test(v))t=S.cars[+v]||'Авто';else if(/^g\d*$/.test(v))t=v.length>1?((S.gens[+v.slice(1)]||{}).name||'Генератор'):'Звіт по генераторах';
+  $('#ht').textContent=t}
+function histList(list){
+  HM=list;histChrome('menu');$('#ht').textContent=list==='cars'?'Автомобілі':list==='gens'?'Генератори':'Історія';
+  const card=(attr,ico,title,sub)=>`<button class="ir" ${attr}><span class="rt">${ico} ${esc(title)}<small>${esc(sub)}</small></span><span class="chev">›</span></button>`;
+  let h='';
+  if(list==='main'){
+    h+=`<div class="ig">`+card('data-hl="cars"','🚗','Автомобілі',S.cars.length+' авто')+(gok()?card('data-hl="gens"','⚡','Генератори',(S.gens||[]).length+' ген.'):'')+card('data-ho="tor|main"','🛠','ТО','стан обслуговування')+(adm()?card('data-ho="log|main"','📋','Журнал змін','хто і що змінював'):'')+`</div>`;
+  }else if(list==='cars'){
+    h+=`<div class="ig">`+card('data-ho="rep|cars"','🚛','Звіт по автопарку','усі авто разом, із вибором складу')+`</div><div class="gh">Окремі авто</div><div class="ig">`+S.cars.map((c,i)=>card(`data-ho="${i}|cars"`,'🚗',c,'звіт по авто')).join('')+`</div>`;
+  }else if(list==='gens'){
+    h+=`<div class="ig">`+card('data-ho="g|gens"','⚡','Звіт по генераторах','усі генератори разом')+`</div><div class="gh">Окремі генератори</div><div class="ig">`+(S.gens||[]).map((g,i)=>card(`data-ho="g${i}|gens"`,'⚡',g.name,'звіт по генератору')).join('')+`</div>`;
+  }
+  $('#hbody').innerHTML=h}
+function histOpen(v,parent){
+  HPAR=parent||'main';$('#hs').value=v;HM='detail';
+  histChrome('detail');drawHist();histTitle();histChrome('detail')}
+$('#hback').onclick=()=>{if(HM==='detail')histList(HPAR==='main'?'main':HPAR);else histList('main')};
+$('#hbody').addEventListener('click',e=>{
+  const l=e.target.closest&&e.target.closest('[data-hl]');if(l){histList(l.dataset.hl);return}
+  const o=e.target.closest&&e.target.closest('[data-ho]');if(o){const[v,p]=o.dataset.ho.split('|');histOpen(v,p);return}});
+const openHist0=openHist;
+openHist=function(){openHist0();histList('main')};
+$('#h').onclick=()=>openHist();
 </script></body></html>
