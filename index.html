@@ -1518,25 +1518,30 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc]
 function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');const rd=e=>{const v=e?e.value.trim():'';if(/^\d{4}-\d\d-\d\d$/.test(v)){const q=v.split('-');return q[2]+'.'+q[1]+'.'+q[0]}return D.test(v)?v:null},a=rd(f),b=rd(t);if(a)HP.f=a;if(b)HP.t=b;return HP}
 const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" type="date" style="width:150px"> по <input id="hpt" type="date" style="width:150px"><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
   const p=per();$('#hpf').value=d2i(p.f);$('#hpt').value=d2i(p.t);drawHist()};
-function openRepSel(){
+let REPEDIT=false;
+function repPanelHtml(){
   const SEL=selOf(),on=n=>!SEL||SEL.cars.includes(n),ong=n=>!SEL||SEL.gens.includes(n);
-  const cars=S.cars||[],gens=(S.gens||[]).map(g=>g.name),ov=document.createElement('div'),box=document.createElement('div');
-  ov.style.cssText='position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center';
-  box.style.cssText='background:var(--cell);color:inherit;width:100%;max-width:520px;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 22px;box-sizing:border-box';
-  box.innerHTML=`<div style="font-weight:700;font-size:17px;margin-bottom:10px">Склад звіту</div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="sec" data-rq="all">Усі</button><button class="sec" data-rq="cars">Лише авто</button><button class="sec" data-rq="gens">Лише генератори</button><button class="sec" data-rq="none">Нічого</button></div>
-  <div class="sm" style="font-weight:700;margin:12px 0 4px">Автомобілі</div>${cars.map(n=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line,#ddd)"><input type="checkbox" data-rc="${esc(n)}"${on(n)?' checked':''} style="width:auto">${esc(n)}</label>`).join('')||'<div class="sm">Немає авто</div>'}
-  <div class="sm" style="font-weight:700;margin:14px 0 4px">Генератори</div>${gens.map(n=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line,#ddd)"><input type="checkbox" data-rg="${esc(n)}"${ong(n)?' checked':''} style="width:auto">⚡ ${esc(n)}</label>`).join('')||'<div class="sm">Немає генераторів</div>'}
-  <div class="btns" style="margin-top:16px"><button id="rsok">Застосувати</button></div>`;
-  const set=(fc,fg)=>{box.querySelectorAll('[data-rc]').forEach(x=>x.checked=fc(x.dataset.rc));box.querySelectorAll('[data-rg]').forEach(x=>x.checked=fg(x.dataset.rg))};
-  box.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{const q=b.dataset.rq;
-    if(q==='all')set(()=>true,()=>true);if(q==='cars')set(()=>true,()=>false);if(q==='gens')set(()=>false,()=>true);if(q==='none')set(()=>false,()=>false)});
-  box.querySelector('#rsok').onclick=()=>{
-    const c=[...box.querySelectorAll('[data-rc]:checked')].map(x=>x.dataset.rc),g=[...box.querySelectorAll('[data-rg]:checked')].map(x=>x.dataset.rg);
-    ls('repsel',JSON.stringify({cars:c,gens:g}));ov.remove();if($('#hs').value!=='rep'){$('#hs').value='rep'}drawHist()};
-  ov.onclick=e=>{if(e.target===ov)ov.remove()};
-  ov.appendChild(box);document.body.appendChild(ov)}
-$('#hsel').onclick=()=>{openRepSel()};
+  const cars=S.cars||[],gens=(S.gens||[]).map(g=>g.name);
+  const row=(attr,name,checked,ico)=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line,#ddd)"><input type="checkbox" ${attr}="${esc(name)}"${checked?' checked':''} style="width:auto">${ico}${esc(name)}</label>`;
+  return `<div class="card" style="margin-bottom:12px"><div style="font-weight:700;font-size:16px;margin-bottom:8px">⚙️ Склад звіту</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px"><button class="sec" data-rq="all">Усі</button><button class="sec" data-rq="cars">Лише авто</button><button class="sec" data-rq="gens">Лише генератори</button><button class="sec" data-rq="none">Нічого</button></div>
+  <div class="sm" style="font-weight:700;margin:10px 0 2px">Автомобілі</div>${cars.map(n=>row('data-rc',n,on(n),'')).join('')||'<div class="sm">Немає авто</div>'}
+  <div class="sm" style="font-weight:700;margin:12px 0 2px">Генератори</div>${gens.map(n=>row('data-rg',n,ong(n),'⚡ ')).join('')||'<div class="sm">Немає генераторів</div>'}
+  <div class="btns" style="margin-top:12px"><button id="rsok">Застосувати</button><button class="sec" id="rscancel">Скасувати</button></div></div>`}
+function repPanelApply(){
+  const c=[...document.querySelectorAll('#hbody [data-rc]:checked')].map(x=>x.dataset.rc),g=[...document.querySelectorAll('#hbody [data-rg]:checked')].map(x=>x.dataset.rg);
+  ls('repsel',JSON.stringify({cars:c,gens:g}));REPEDIT=false;drawHist()}
+function openRepSel(){
+  if($('#hs').value!=='rep'){$('#hs').value='rep'}
+  REPEDIT=!REPEDIT;drawHist()}
+document.addEventListener('click',e=>{
+  const t=e.target.closest?e.target.closest('#rsok,#rscancel,[data-rq]'):null;if(!t)return;
+  if(t.id==='rsok'){repPanelApply();return}
+  if(t.id==='rscancel'){REPEDIT=false;drawHist();return}
+  const q=t.dataset.rq;
+  document.querySelectorAll('#hbody [data-rc]').forEach(x=>x.checked=(q==='all'||q==='cars'));
+  document.querySelectorAll('#hbody [data-rg]').forEach(x=>x.checked=(q==='all'||q==='gens'));
+});
 function selOf(){const s=jp('repsel','null');return s&&Array.isArray(s.cars)&&Array.isArray(s.gens)?s:null}
 function fuelRep(p,inr){const SEL=selOf(),CARS=S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=(S.gens||[]).filter(g=>!SEL||SEL.gens.includes(g.name));
   if(SEL&&!CARS.length&&!GENS.length){$('#hbody').innerHTML='<div class="sm" style="margin:12px 4px">У звіті нічого не вибрано. Натисніть «⚙️ Склад» і оберіть авто чи генератори.</div>';$('#hsum').innerHTML='Період: '+p.f+' — '+p.t;return}
@@ -1730,4 +1735,5 @@ $('#hbody').addEventListener('click',e=>{
 const openHist0=openHist;
 openHist=function(){openHist0();histList('main')};
 $('#h').onclick=()=>openHist();
+const dhP=drawHist;drawHist=function(){dhP();if(REPEDIT&&$('#hs').value==='rep')$('#hbody').insertAdjacentHTML('afterbegin',repPanelHtml())};
 </script></body></html>
