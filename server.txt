@@ -28,8 +28,9 @@ function chkTok_(t){try{if(!t||t.indexOf('.')<0)return null;const a=t.split('.')
 
 // ---------- читання таблиць ----------
 // У стовпці «Авто» можна вказати кілька авто через кому; слово «Генератор» дає доступ до генератора.
-function users_(){return rows_('u',4).map((r,i)=>{const raw=String(r[3]==null?'':r[3]).trim(),cl=String(r[3]||r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),isG=x=>x.toLowerCase()==='генератор',isN=x=>x.charAt(0)==='⚡',gl=cl.filter(isN).map(x=>x.slice(1).trim()).filter(Boolean),cars=cl.filter(x=>!isG(x)&&!isN(x));
-  return{_r:i+2,raw,login:String(r[0]).trim(),pass:String(r[1]),role:roleOf_(r[2]),cl:cars,gl,gall:cl.some(isG),gen:cl.some(isG)||gl.length>0,car:cars[0]||''}}).filter(u=>u.login)}
+function userRows_(){const s=sh_('u'),n=s.getLastRow()-1;if(n<=0)return[];const w=Math.min(6,s.getMaxColumns());return s.getRange(2,1,n,w).getValues().map(r=>{while(r.length<6)r.push('');return r})}
+function users_(){return userRows_().map((r,i)=>{const raw=String(r[3]==null?'':r[3]).trim(),cl=String(r[3]||r[0]).split(/[,;]/).map(x=>x.trim()).filter(Boolean),isG=x=>x.toLowerCase()==='генератор',isN=x=>x.charAt(0)==='⚡',gl=cl.filter(isN).map(x=>x.slice(1).trim()).filter(Boolean),cars=cl.filter(x=>!isG(x)&&!isN(x));
+  return{_r:i+2,raw,login:String(r[0]).trim(),pass:String(r[1]),role:roleOf_(r[2]),cl:cars,gl,gall:cl.some(isG),gen:cl.some(isG)||gl.length>0,car:cars[0]||'',name:String(r[4]||'').trim(),av:String(r[5]||'').trim()}}).filter(u=>u.login)}
 // «Генератор» у стовпці — доступ до всіх генераторів; «⚡Назва» — до конкретного
 const accTok_=o=>o.cl.concat(o.gall?['Генератор']:[],o.gl.map(n=>'⚡'+n)).join(', ')||'-';
 
@@ -162,7 +163,7 @@ function state_(u,tok){
       return{r:x.r,d:x.d,o:x.o,k,lt,km,f:x.f,wm,wl,s,l:(has||x.f!=null||i===0||wl>0)?bal:null}});
     rates[c.c]=c.rates;plates[c.c]=c.plate;norms[c.c]={base:c.base,adj:c.adj};tanks[c.c]=c.tank;fuels[c.c]=c.fuel;warm[c.c]=c.wu;if(c.logo)logos[c.c]=c.logo});
   const ok=c=>canCar_(u,c);
-  return{role:u.role,user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,warm,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
+  return{role:u.role,prof:{name:u.name||'',av:u.av||''},user:adm?'Адмін':u.cl.concat(u.gall?['Генератор']:u.gl.map(n=>'⚡'+n)).join(', '),me:u.login,gok:ga,users:adm?users_().map(x=>({login:x.login,role:x.role,cl:x.cl,gen:x.gen,gl:x.gl,gall:x.gall,name:x.name,av:x.av})):[],cars:vis.map(c=>c.c),data,rates,gens:GS,glets:GL,gen:G0.rows,gs:G0.st,gk:G0.gk,logos,lets:L.filter(l=>ok(l.c)),days:D.filter(x=>ok(x.c)),plates,norms,tanks,fuels,warm,gbrand:G0.brand,gfuel:G0.fuel,gtank:G0.tank,cfg:cfg_(),to:(()=>{const T=to_(),oc=c=>c==='Генератор'?ga:ok(c);return{kinds:T.kinds.filter(x=>oc(x.c)),log:T.log.filter(x=>oc(x.c))}})(),token:tok};
 }
 
 // ---------- запис ----------
@@ -246,6 +247,14 @@ function write_(b,u){
     cars_().forEach(c=>{if(!c.from||key_(f)>=key_(c.from))return;const x=A.filter(y=>y.c===c.c).sort((a,z)=>key_(a.d)-key_(z.d))[0];let st=c.st;
       if(x){const sp=[0,1,2,3,4,5].reduce((a,m)=>a+(x.o[2*m]!=null&&x.o[2*m+1]!=null?(x.o[2*m+1]-x.o[2*m])*c.rates[m%3]/100:0),0);st=Math.round((st+sp-(x.f||0))*1000)/1000}
       C.getRange(c._r,11).setValue(st);C.getRange(c._r,12).setNumberFormat('@').setValue(f)});ensure_()}
+  else if(t==='profile'){
+    const tg=(adm&&b.login)?String(b.login):u.login,o=users_().filter(x=>x.login===tg)[0];
+    if(!o)throw new Error('Користувача не знайдено');
+    const name=String(b.name||'').trim().slice(0,40),av=String(b.av||'').trim();
+    if(av&&av.indexOf('data:')===0){if(av.length>45000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(av))throw new Error('Невірне фото')}
+    else if(av&&!(av.indexOf('e:')===0&&av.length<=40))throw new Error('Невірний аватар');
+    const S=sh_('u');if(S.getMaxColumns()<6)S.insertColumnsAfter(S.getMaxColumns(),6-S.getMaxColumns());
+    S.getRange(o._r,5,1,2).setNumberFormat('@').setValues([[name,av]])}
   else if(t==='useradd'){const S=sh_('u'),L=String(b.login||'').trim(),P=String(b.pass||'');if(!L||!P)throw new Error('Впишіть логін і пароль');
     if(users_().some(x=>x.login.toLowerCase()===L.toLowerCase()))throw new Error('Такий логін уже є');
     const r=S.getLastRow()+1;S.getRange(r,1,1,4).setNumberFormat('@');S.getRange(r,1,1,4).setValues([[L,pwMake_(P),roleOf_(b.role),'-']])}
@@ -467,7 +476,7 @@ function setup_(b){
     const L=String(b.login||'').trim(),P=String(b.password||'');
     if(!L||P.length<4)return{error:'Впишіть логін і пароль (щонайменше 4 символи)'};
     const ss=SpreadsheetApp.getActive(),before=ss.getSheets();
-    const u=mkSheet_(ss,TAB.u,['Логін','Пароль','Роль (admin, driver або viewer)','Авто (для водія; через кому; «Генератор» — усі генератори; «⚡Назва» — конкретний генератор)'],[1,2,3,4]);
+    const u=mkSheet_(ss,TAB.u,['Логін','Пароль','Роль (admin, driver або viewer)','Авто (для водія; через кому; «Генератор» — усі генератори; «⚡Назва» — конкретний генератор)','Ім\'я для показу','Аватар (фото або смайлик)'],[1,2,3,4,5,6]);
     u.getRange(2,1,1,4).setValues([[L,pwMake_(P),'admin','']]);
     mkSheet_(ss,TAB.c,['Авто','Номерний знак','Бак, л','Норма л/100 км','Місто, %','Траса, %','Бездоріжжя, %','Ставка місто','Ставка траса','Ставка бездоріжжя','Початковий залишок, л','Перший день','Логотип','Пальне'],[1,2,12]);
     mkSheet_(ss,TAB.d,['Авто','Дата','Маршрут','Виїзд','Приїзд','Вантаж','Маса, т'].concat(DAY_M,DAY_M2),[1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]);
