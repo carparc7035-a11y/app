@@ -1516,22 +1516,44 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc]
 // ---- Звіти: період, звіт по пальному, PDF ----
 (function(){let HP=null;const D=/^\d\d\.\d\d\.\d{4}$/;
 function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');const rd=e=>{const v=e?e.value.trim():'';if(/^\d{4}-\d\d-\d\d$/.test(v)){const q=v.split('-');return q[2]+'.'+q[1]+'.'+q[0]}return D.test(v)?v:null},a=rd(f),b=rd(t);if(a)HP.f=a;if(b)HP.t=b;return HP}
-const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" type="date" style="width:150px"> по <input id="hpt" type="date" style="width:150px"><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
+const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" type="date" style="width:150px"> по <input id="hpt" type="date" style="width:150px"><button id="hsel" class="sec" style="display:none">⚙️ Склад</button><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
   const p=per();$('#hpf').value=d2i(p.f);$('#hpt').value=d2i(p.t);drawHist()};
-function fuelRep(p,inr){const R=S.cars.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
+function openRepSel(){
+  const SEL=selOf(),on=n=>!SEL||SEL.cars.includes(n),ong=n=>!SEL||SEL.gens.includes(n);
+  const cars=S.cars||[],gens=(S.gens||[]).map(g=>g.name),ov=document.createElement('div'),box=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center';
+  box.style.cssText='background:var(--cell);color:inherit;width:100%;max-width:520px;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 22px;box-sizing:border-box';
+  box.innerHTML=`<div style="font-weight:700;font-size:17px;margin-bottom:10px">Склад звіту</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="sec" data-rq="all">Усі</button><button class="sec" data-rq="cars">Лише авто</button><button class="sec" data-rq="gens">Лише генератори</button><button class="sec" data-rq="none">Нічого</button></div>
+  <div class="sm" style="font-weight:700;margin:12px 0 4px">Автомобілі</div>${cars.map(n=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line,#ddd)"><input type="checkbox" data-rc="${esc(n)}"${on(n)?' checked':''} style="width:auto">${esc(n)}</label>`).join('')||'<div class="sm">Немає авто</div>'}
+  <div class="sm" style="font-weight:700;margin:14px 0 4px">Генератори</div>${gens.map(n=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line,#ddd)"><input type="checkbox" data-rg="${esc(n)}"${ong(n)?' checked':''} style="width:auto">⚡ ${esc(n)}</label>`).join('')||'<div class="sm">Немає генераторів</div>'}
+  <div class="btns" style="margin-top:16px"><button id="rsok">Застосувати</button></div>`;
+  const set=(fc,fg)=>{box.querySelectorAll('[data-rc]').forEach(x=>x.checked=fc(x.dataset.rc));box.querySelectorAll('[data-rg]').forEach(x=>x.checked=fg(x.dataset.rg))};
+  box.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{const q=b.dataset.rq;
+    if(q==='all')set(()=>true,()=>true);if(q==='cars')set(()=>true,()=>false);if(q==='gens')set(()=>false,()=>true);if(q==='none')set(()=>false,()=>false)});
+  box.querySelector('#rsok').onclick=()=>{
+    const c=[...box.querySelectorAll('[data-rc]:checked')].map(x=>x.dataset.rc),g=[...box.querySelectorAll('[data-rg]:checked')].map(x=>x.dataset.rg);
+    ls('repsel',JSON.stringify({cars:c,gens:g}));ov.remove();drawHist()};
+  ov.onclick=e=>{if(e.target===ov)ov.remove()};
+  ov.appendChild(box);document.body.appendChild(ov)}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#hsel'))openRepSel()});
+function selOf(){const s=jp('repsel','null');return s&&Array.isArray(s.cars)&&Array.isArray(s.gens)?s:null}
+function fuelRep(p,inr){const SEL=selOf(),CARS=S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=(S.gens||[]).filter(g=>!SEL||SEL.gens.includes(g.name));
+  if(SEL&&!CARS.length&&!GENS.length){$('#hbody').innerHTML='<div class="sm" style="margin:12px 4px">У звіті нічого не вибрано. Натисніть «⚙️ Склад» і оберіть авто чи генератори.</div>';$('#hsum').innerHTML='Період: '+p.f+' — '+p.t;return}
+  const R=CARS.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
   const lastO=a=>{let v=null;for(const x of a){const m=(x.o||[]).filter(y=>y!=null);if(m.length)v=Math.max(...m)}return v},fO=rs.map(x=>(x.o||[]).filter(y=>y!=null)).find(m=>m.length),pO=lastO(all.filter(x=>key(x.d)<key(p.f))),iO=lastO(rs),o0=pO!=null?pO:(fO?Math.min(...fO):null),o1=iO!=null?iO:o0;
   return[n,o0,o1,km,op,sm(x=>x.f),us,sm(x=>x.wl),cl?cl.l:(pre?pre.l:op)]});
  const T=['Разом',null,null].concat([3,4,5,6,7,8].map(i=>R.reduce((a,r)=>a+(r[i]||0),0)));
  const f2=x=>x==null?'—':(Math.round(x*100)/100).toLocaleString('uk-UA');
- $('#hbody').innerHTML='<table class="h"><thead><tr><th>Авто</th><th>Одометр на початок</th><th>Одометр на кінець</th><th>Пробіг, км</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>У т.ч. прогрів, л</th><th class="rz">Залишок, л</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map((x,k,a)=>'<td'+(k===a.length-1?' class="rz"':'')+'>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ const AT=CARS.length?'<table class="h"><thead><tr><th>Авто</th><th>Одометр на початок</th><th>Одометр на кінець</th><th>Пробіг, км</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th>У т.ч. прогрів, л</th><th class="rz">Залишок, л</th></tr></thead><tbody>'+R.concat([T]).map((r,i)=>'<tr'+(i===R.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td>'+r.slice(1).map((x,k,a)=>'<td'+(k===a.length-1?' class="rz"':'')+'>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'';$('#hbody').innerHTML=AT;
  
- let gt='';if(gok()&&S.gens&&S.gens.length){const GR2=S.gens.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.fuel,g.engine?'двигун № '+g.engine:'',g.tank?'бак '+f2(g.tank)+' л':'',g.gk?'норма '+f2(g.gk)+' л/год':''].filter(Boolean).join(', ')||'—',sm('h'),op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op]}),
+ let gt='';if(gok()&&GENS.length){const GR2=GENS.map(g=>{const rs=g.rows.filter(x=>inr(x.d)),pre=[...g.rows].reverse().find(x=>key(x.d)<key(p.f)),op=pre?pre.b:(g.st||0),sm=f=>rs.reduce((a,x)=>a+(x[f]||0),0);return[g.name,[g.brand,g.fuel,g.engine?'двигун № '+g.engine:'',g.tank?'бак '+f2(g.tank)+' л':'',g.gk?'норма '+f2(g.gk)+' л/год':''].filter(Boolean).join(', ')||'—',sm('h'),op,sm('f'),sm('l'),rs.length?rs[rs.length-1].b:op]}),
    TT=['Разом','—'].concat([2,3,4,5,6].map(i=>GR2.reduce((a,r)=>a+(r[i]||0),0)));
   gt='<div class="sm" style="font-weight:700;margin:16px 0 6px">Генератори</div><table class="h"><thead><tr><th>Генератор</th><th>Дані генератора</th><th>Мотогодини</th><th>На початок, л</th><th>Заправлено, л</th><th>Витрачено, л</th><th class="rz">Залишок, л</th></tr></thead><tbody>'+GR2.concat([TT]).map((r,i)=>'<tr'+(i===GR2.length?' style="font-weight:700"':'')+'><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td>'+r.slice(2).map((x,k,a)=>'<td'+(k===a.length-1?' class="rz"':'')+'>'+f2(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
- if(gt)$('#hbody').insertAdjacentHTML('afterbegin','<div class="sm" style="font-weight:700;margin:6px 0">Автомобілі</div>');
+ if(gt&&CARS.length)$('#hbody').insertAdjacentHTML('afterbegin','<div class="sm" style="font-weight:700;margin:6px 0">Автомобілі</div>');
  $('#hbody').insertAdjacentHTML('beforeend',gt);
- $('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
+ $('#hsum').innerHTML='Період: '+p.f+' — '+p.t+(SEL?' · у звіті: '+CARS.length+' авто, '+GENS.length+' ген.':'')}
 function carRep(p,inr,n){
  const all=S.data[n]||[],a=key(p.f),mx=x=>{const m=(x.o||[]).filter(y=>y!=null);return m.length?Math.max(...m):null},
   nn=x=>x==null?'—':fmt(x),s2=x=>x==null?'—':(Math.round(x*100)/100).toLocaleString('uk-UA'),
@@ -1547,7 +1569,7 @@ function carRep(p,inr,n){
  const tbl=rs.length?'<table class="h"><thead><tr>'+['Дата','Місто, км','Траса, км','Бездор., км','Одометр','Заправл., л','Витрачено, л'].map(x=>'<th>'+x+'</th>').join('')+'<th class="rz">Залишок, л</th></tr></thead><tbody>'+body+
   '<tr style="font-weight:700"><td>Разом</td><td>'+(T[0]>0?nn(T[0]):'—')+'</td><td>'+(T[1]>0?nn(T[1]):'—')+'</td><td>'+(T[2]>0?nn(T[2]):'—')+'</td><td>—</td><td class="g">'+nn(T[3])+'</td><td>'+s2(T[4])+'</td><td class="rz">'+nn(cl)+'</td></tr></tbody></table>':'<div style="margin:10px 0">За цей період поїздок і заправок немає.</div>';
  $('#hbody').innerHTML=info+tbl;$('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
-const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b;
+const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b,sb=$('#hsel');if(sb)sb.style.display=v==='rep'?'':'none';
   if(v==='rep')return fuelRep(p,inr);if(v==='log'||v==='tor')return dh2();if(/^\d+$/.test(v))return carRep(p,inr,S.cars[+v]);
   const SD=S.data,SG=S.gen,SGs=S.gens;try{const nd={};for(const c in SD)nd[c]=SD[c].filter(x=>inr(x.d));
   for(const c in nd){if(!nd[c].some(x=>(x.o||[]).some(y=>y!=null))){let ov=null,lv=null;for(const x of SD[c]){if(key(x.d)>b)continue;const m=(x.o||[]).filter(y=>y!=null);if(m.length&&key(x.d)<a)ov=Math.max(...m);if(x.l!=null)lv=x.l}
