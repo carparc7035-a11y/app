@@ -200,7 +200,7 @@ td.g{color:var(--grn)}td.z{font-weight:700}
 <div id="tabs" style="display:none"></div>
 <div id="main"></div>
 <nav id="nav"><i id="navpill"></i><button id="home" data-t="fleet" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2-5.2A2 2 0 0 1 6.9 6.5h10.2a2 2 0 0 1 1.9 1.3L21 13v4a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1h-11v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/></svg>Автопарк</button><button id="l" data-t="let"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Листи</button><button id="h" data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>Історія</button><button id="sb" data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Налаштування</button></nav>
-<div id="hist"><div class="bar"><b id="ht">Історія</b><select id="hs"></select><button id="hc" class="sec">Закрити</button></div><div class="sum" id="hsum"></div><div id="hbody"></div></div>
+<div id="hist"><div class="bar"><b id="ht">Історія</b><select id="hs"></select><button id="hsel" class="sec">⚙️ Склад</button><button id="hc" class="sec">Закрити</button></div><div class="sum" id="hsum"></div><div id="hbody"></div></div>
 <div id="fs"><div id="fsp" class="fs-p"></div></div>
 <div id="cmg"><div class="bar"><button id="sback" class="sec" style="display:none">‹ Назад</button><b id="stt">Налаштування</b></div><div id="cmb"></div></div>
 <div id="let"><div class="bar"><button id="lback" class="sec">‹ Назад</button><b id="ltt">📄 Дорожній лист</b><select id="lsel" style="display:none"></select><button id="lc" class="sec">Закрити</button></div><div id="lmenu"></div><div id="lnew"></div><div id="lbar"></div><div id="lz"><div id="lp"></div></div></div>
@@ -1516,7 +1516,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-toc]
 // ---- Звіти: період, звіт по пальному, PDF ----
 (function(){let HP=null;const D=/^\d\d\.\d\d\.\d{4}$/;
 function per(){if(!HP){const t=todayS();HP={f:'01'+t.slice(2),t}}const f=$('#hpf'),t=$('#hpt');const rd=e=>{const v=e?e.value.trim():'';if(/^\d{4}-\d\d-\d\d$/.test(v)){const q=v.split('-');return q[2]+'.'+q[1]+'.'+q[0]}return D.test(v)?v:null},a=rd(f),b=rd(t);if(a)HP.f=a;if(b)HP.t=b;return HP}
-const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" type="date" style="width:150px"> по <input id="hpt" type="date" style="width:150px"><button id="hsel" class="sec" style="display:none">⚙️ Склад</button><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
+const oh2=openHist;openHist=function(){oh2();if(!$('#hper'))$('#hist .bar').insertAdjacentHTML('afterend','<div class="bar" id="hper" style="gap:6px;flex-wrap:wrap;align-items:center">З <input id="hpf" type="date" style="width:150px"> по <input id="hpt" type="date" style="width:150px"><button id="hview" class="sec">👁 Переглянути</button><button id="hpdf" class="sec">📤 Поділитися</button><button id="hprn" class="sec">🖨 Друк</button></div>');
   const p=per();$('#hpf').value=d2i(p.f);$('#hpt').value=d2i(p.t);drawHist()};
 function openRepSel(){
   const SEL=selOf(),on=n=>!SEL||SEL.cars.includes(n),ong=n=>!SEL||SEL.gens.includes(n);
@@ -1533,10 +1533,10 @@ function openRepSel(){
     if(q==='all')set(()=>true,()=>true);if(q==='cars')set(()=>true,()=>false);if(q==='gens')set(()=>false,()=>true);if(q==='none')set(()=>false,()=>false)});
   box.querySelector('#rsok').onclick=()=>{
     const c=[...box.querySelectorAll('[data-rc]:checked')].map(x=>x.dataset.rc),g=[...box.querySelectorAll('[data-rg]:checked')].map(x=>x.dataset.rg);
-    ls('repsel',JSON.stringify({cars:c,gens:g}));ov.remove();drawHist()};
+    ls('repsel',JSON.stringify({cars:c,gens:g}));ov.remove();if($('#hs').value!=='rep'){$('#hs').value='rep'}drawHist()};
   ov.onclick=e=>{if(e.target===ov)ov.remove()};
   ov.appendChild(box);document.body.appendChild(ov)}
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#hsel'))openRepSel()});
+$('#hsel').onclick=()=>{openRepSel()};
 function selOf(){const s=jp('repsel','null');return s&&Array.isArray(s.cars)&&Array.isArray(s.gens)?s:null}
 function fuelRep(p,inr){const SEL=selOf(),CARS=S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=(S.gens||[]).filter(g=>!SEL||SEL.gens.includes(g.name));
   if(SEL&&!CARS.length&&!GENS.length){$('#hbody').innerHTML='<div class="sm" style="margin:12px 4px">У звіті нічого не вибрано. Натисніть «⚙️ Склад» і оберіть авто чи генератори.</div>';$('#hsum').innerHTML='Період: '+p.f+' — '+p.t;return}
@@ -1569,7 +1569,7 @@ function carRep(p,inr,n){
  const tbl=rs.length?'<table class="h"><thead><tr>'+['Дата','Місто, км','Траса, км','Бездор., км','Одометр','Заправл., л','Витрачено, л'].map(x=>'<th>'+x+'</th>').join('')+'<th class="rz">Залишок, л</th></tr></thead><tbody>'+body+
   '<tr style="font-weight:700"><td>Разом</td><td>'+(T[0]>0?nn(T[0]):'—')+'</td><td>'+(T[1]>0?nn(T[1]):'—')+'</td><td>'+(T[2]>0?nn(T[2]):'—')+'</td><td>—</td><td class="g">'+nn(T[3])+'</td><td>'+s2(T[4])+'</td><td class="rz">'+nn(cl)+'</td></tr></tbody></table>':'<div style="margin:10px 0">За цей період поїздок і заправок немає.</div>';
  $('#hbody').innerHTML=info+tbl;$('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
-const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b,sb=$('#hsel');if(sb)sb.style.display=v==='rep'?'':'none';
+const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b;
   if(v==='rep')return fuelRep(p,inr);if(v==='log'||v==='tor')return dh2();if(/^\d+$/.test(v))return carRep(p,inr,S.cars[+v]);
   const SD=S.data,SG=S.gen,SGs=S.gens;try{const nd={};for(const c in SD)nd[c]=SD[c].filter(x=>inr(x.d));
   for(const c in nd){if(!nd[c].some(x=>(x.o||[]).some(y=>y!=null))){let ov=null,lv=null;for(const x of SD[c]){if(key(x.d)>b)continue;const m=(x.o||[]).filter(y=>y!=null);if(m.length&&key(x.d)<a)ov=Math.max(...m);if(x.l!=null)lv=x.l}
