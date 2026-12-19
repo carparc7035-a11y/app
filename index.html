@@ -1543,7 +1543,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('#hbody [data-rg]').forEach(x=>x.checked=(q==='all'||q==='gens'));
 });
 function selOf(){return null}
-function fuelRep(p,inr){const SEL=selOf(),CARS=S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=[];
+function fuelRep(p,inr,mode){const SEL=selOf(),CARS=mode==='gens'?[]:S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=mode==='gens'?(S.gens||[]):[];
   if(SEL&&!CARS.length&&!GENS.length){$('#hbody').innerHTML='<div class="sm" style="margin:12px 4px">У звіті нічого не вибрано. Натисніть «⚙️ Склад» і оберіть авто чи генератори.</div>';$('#hsum').innerHTML='Період: '+p.f+' — '+p.t;return}
   const R=CARS.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
@@ -1574,7 +1574,7 @@ function carRep(p,inr,n){
  const tbl=rs.length?'<table class="h"><thead><tr>'+['Дата','Місто, км','Траса, км','Бездор., км','Одометр','Заправл., л','Витрачено, л'].map(x=>'<th>'+x+'</th>').join('')+'<th class="rz">Залишок, л</th></tr></thead><tbody>'+body+
   '<tr style="font-weight:700"><td>Разом</td><td>'+(T[0]>0?nn(T[0]):'—')+'</td><td>'+(T[1]>0?nn(T[1]):'—')+'</td><td>'+(T[2]>0?nn(T[2]):'—')+'</td><td>—</td><td class="g">'+nn(T[3])+'</td><td>'+s2(T[4])+'</td><td class="rz">'+nn(cl)+'</td></tr></tbody></table>':'<div style="margin:10px 0">За цей період поїздок і заправок немає.</div>';
  $('#hbody').innerHTML=info+tbl;$('#hsum').innerHTML='Період: '+p.f+' — '+p.t}
-const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b;
+const dh2=drawHist;drawHist=function(){const v=$('#hs').value,p=per(),a=key(p.f),b=key(p.t),inr=d=>key(d)>=a&&key(d)<=b;if(v==='g')return fuelRep(p,inr,'gens');
   if(v==='rep')return fuelRep(p,inr);if(v==='log'||v==='tor')return dh2();if(/^\d+$/.test(v))return carRep(p,inr,S.cars[+v]);
   const SD=S.data,SG=S.gen,SGs=S.gens;try{const nd={};for(const c in SD)nd[c]=SD[c].filter(x=>inr(x.d));
   for(const c in nd){if(!nd[c].some(x=>(x.o||[]).some(y=>y!=null))){let ov=null,lv=null;for(const x of SD[c]){if(key(x.d)>b)continue;const m=(x.o||[]).filter(y=>y!=null);if(m.length&&key(x.d)<a)ov=Math.max(...m);if(x.l!=null)lv=x.l}
@@ -1589,7 +1589,7 @@ function repSigRow(){const p=sigParts('rep');return '<div style="display:flex;al
 window.orgName=orgName;window.sigName=sigName;window.repSigRow=repSigRow;
 function repSig(){return '<div style="margin-top:26px">'+repSigRow()+'</div>'}
 function sigHtml(rows){return '<div style="margin-top:30px">'+rows.map(([lb,k])=>'<div style="display:flex;align-items:flex-end;gap:12px;margin-top:20px"><div style="flex:0 0 40%">'+lb+'</div><div style="flex:1;border-bottom:1px solid #000;height:20px"></div><div style="flex:0 0 26%;text-align:right;font-weight:700">'+esc(sigName(k))+'</div></div><div style="display:flex;gap:12px"><div style="flex:0 0 40%"></div><div style="flex:1;text-align:center;font-size:10px">(підпис)</div><div style="flex:0 0 26%"></div></div>').join('')+'</div>'}
-function repTitle(v){if(v==='rep')return 'Відомість обліку пального по автопарку';if(v==='tor')return 'Відомість стану технічного обслуговування';if(v==='log')return 'Журнал змін';if(/^g\d*$/.test(v))return 'Відомість обліку роботи та витрати пального генератора';return 'Відомість обліку пробігу та витрати пального'}
+function repTitle(v){if(v==='g')return 'Відомість обліку пального по генераторах';if(v==='rep')return 'Відомість обліку пального по автопарку';if(v==='tor')return 'Відомість стану технічного обслуговування';if(v==='log')return 'Журнал змін';if(/^g\d*$/.test(v))return 'Відомість обліку роботи та витрати пального генератора';return 'Відомість обліку пробігу та витрати пального'}
 function repSub(v){if(/^g\d*$/.test(v)){const g=S.gens&&v.length>1?S.gens[+v.slice(1)]:null;return g?[g.name,g.brand,g.engine?'двигун № '+g.engine:'',g.fuel,g.tank?'бак '+(+g.tank)+' л':'',g.gk?'норма '+(+g.gk)+' л/год':''].filter(Boolean).join(' · '):''}
   if(v==='rep'||v==='tor'||v==='log')return '';const n=S.cars[+v];if(!n)return '';return [n,(S.plates||{})[n],fuelOf(n)].filter(Boolean).join(' · ')}
 function repEl(){const o=$('#hs').selectedOptions[0],v=$('#hs').value,tt=o?o.textContent:'Звіт',org=orgName(),w=document.createElement('div'),sub=repSub(v);
@@ -1725,7 +1725,7 @@ function histList(list){
   }
   $('#hbody').innerHTML=h}
 function histOpen(v,parent){
-  HPAR=parent||'main';$('#hs').value=v;HM='detail';
+  HPAR=parent||'main';const sl=$('#hs');if(![...sl.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v;sl.appendChild(o)}sl.value=v;HM='detail';
   histChrome('detail');drawHist();histTitle();histChrome('detail')}
 $('#hback').onclick=()=>{if(HM==='detail')histList(HPAR==='main'?'main':HPAR);else histList('main')};
 $('#hbody').addEventListener('click',e=>{
