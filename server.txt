@@ -429,12 +429,7 @@ function handle_(b){
   const lock=LockService.getScriptLock();lock.waitLock(25000);
   try{write_(b,u);SpreadsheetApp.flush();return state_(u,b.token)}finally{lock.releaseLock()}
 }
-function doPost(e){
-  let body;try{body=JSON.parse((e.postData&&e.postData.contents)||'')}catch(err){return ContentService.createTextOutput('bad')}
-  if(body&&(body.update_id!=null||body.message||body.callback_query)){
-    try{tgUpdate_(body)}catch(err){}
-    return ContentService.createTextOutput('ok')}
-  let out;try{out=handle_(body)}catch(err){out={error:String(err.message||err)}}
+function doPost(e){let out;try{out=handle_(JSON.parse(e.postData.contents))}catch(err){out={error:String(err.message||err)}}
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)}
 function doGet(){return ContentService.createTextOutput('Автопарк: сервер працює')}
 
@@ -743,7 +738,7 @@ AAAaAAAAAAAAAAAAAACAAZZCAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAIAE5a
 AAAAAAAAAAAAAACAAYJDAABbQ29udGVudF9UeXBlc10ueG1sUEsFBgAAAAAKAAoAhAIAANFEAAAAAA==
 `;
 
-// ---------- Telegram: щоденне сповіщення + команди бота ----------
+// ---------- Telegram: щоденне сповіщення про залишки пального ----------
 // Токен бота — у «Властивостях скрипта» (TG_TOKEN), налаштування — TG_CFG. У таблицю й у додаток токен не потрапляє.
 const TGP=PropertiesService.getScriptProperties();
 const tgTok_=()=>TGP.getProperty('TG_TOKEN')||'';
@@ -756,148 +751,33 @@ function tgApi_(m,p){const t=tgTok_();if(!t)throw new Error('Спочатку в
   let j;try{j=JSON.parse(r.getContentText())}catch(e){throw new Error('Telegram: некоректна відповідь')}
   if(!j.ok)throw new Error('Telegram: '+(j.description||r.getResponseCode()));return j.result}
 
-function tgLowL_(){const v=+cfg_().fuel_low;return v>0?v:30}
-function tgLowPct_(){const v=+cfg_().fuel_low_pct;return v>0&&v<=100?v:15}
-function tgIsLow_(bal,tank){return tank>0?bal<tank*(tgLowPct_()/100):bal<tgLowL_()}
-
-// залишки на кінець дня maxD (дд.мм.рррр); для «живого» звіту — сьогодні
-function tgSnap_(maxD){
-  const mk=key_(maxD),cs=cars_(),A=acc_(cs),DD=days_(),cars=[],gens=[];
-  let tCars=0,tGens=0;
+// текст сповіщення: залишок на ранок сьогодні (= на кінець вчорашнього дня); «мало» — менше 30 л (і авто, і генератори)
+function tgText_(){
+  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),yd=add_(today,-1),yk=key_(yd),sh=d=>d.slice(0,5);
+  const L=['🚛 АВТОПАРК МР','━━━━━━━━━━━━━━','⛽️ Залишок пального','на ранок '+sh(today),'━━━━━━━━━━━━━━','','🚗 Автомобілі'];
+  const foot=(u,f,t)=>['','📉 Використано за '+sh(yd)+': '+tgF_(u)+' л','⛽️ Заправлено за '+sh(yd)+': '+tgF_(f)+' л','📊 Залишок разом: '+tgF_(t)+' л'];
+  let u=0,f=0,t=0;const cs=cars_(),A=acc_(cs),DD=days_();
   cs.forEach(c=>{
-    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d)),wmp={};
-    DD.forEach(y=>{if(y.c===c.c&&y.wm)wmp[y.d]=y.wm});let bal=c.st,used=0,fuel=0;
-    rs.forEach((x,i)=>{if(key_(x.d)>mk)return;
+    const rs=A.filter(x=>x.c===c.c).sort((a,b)=>key_(a.d)-key_(b.d)),wmp={};DD.forEach(y=>{if(y.c===c.c&&y.wm)wmp[y.d]=y.wm});let bal=c.st;
+    rs.forEach((x,i)=>{if(key_(x.d)>yk)return;
       const s=[0,1,2].reduce((a,m)=>{let q=null;[m,m+3].forEach(e=>{if(x.o[2*e]!=null&&x.o[2*e+1]!=null)q=(q||0)+x.o[2*e+1]-x.o[2*e]});return a+(q==null?0:q*c.rates[m]/100)},0)+((wmp[x.d]&&c.wu)?wmp[x.d]/60*c.wu:0);
       if(i)bal=bal-s+(x.f||0);
-      if(x.d===maxD){used+=s;fuel+=x.f||0}});
-    const low=tgIsLow_(bal,c.tank||0);tCars+=bal;
-    cars.push({name:c.c,bal,tank:c.tank||0,plate:c.plate||'',fuel:c.fuel||'',low,used,filled:fuel})});
-  gens_().forEach(g=>{let bal=g.st,used=0,fuel=0;
-    gen_(g).forEach(x=>{if(key_(x.d)<=mk)bal=x.b;if(x.d===maxD){used+=x.l||0;fuel+=x.f||0}});
-    const low=tgIsLow_(bal,g.tank||0);tGens+=bal;
-    gens.push({name:g.name,bal,tank:g.tank||0,brand:g.brand||'',fuel:g.fuel||'',low,used,filled:fuel})});
-  return{cars,gens,tCars,tGens,maxD}}
-
-// щоденний звіт: залишок на ранок = кінець учора
-function tgText_(){
-  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy'),yd=add_(today,-1),sh=d=>d.slice(0,5);
-  const S=tgSnap_(yd),L=['🚛 АВТОПАРК МР','━━━━━━━━━━━━━━','⛽️ Залишок пального','на ранок '+sh(today),'━━━━━━━━━━━━━━','','🚗 Автомобілі'];
-  S.cars.forEach(c=>{L.push((c.low?'🔴 ':'🟢 ')+c.name+' · '+tgF_(c.bal)+' л');if(c.low)L.push('⚠️ мало пального')});
-  L.push('','📉 Використано за '+sh(yd)+': '+tgF_(S.cars.reduce((a,c)=>a+c.used,0))+' л');
-  L.push('⛽️ Заправлено за '+sh(yd)+': '+tgF_(S.cars.reduce((a,c)=>a+c.filled,0))+' л');
-  L.push('📊 Залишок разом: '+tgF_(S.tCars)+' л');
-  if(S.gens.length){L.push('','━━━━━━━━━━━━━━','⚡️ Генератори');
-    S.gens.forEach(g=>{L.push((g.low?'🔴 ':'🟢 ')+g.name+' · '+tgF_(g.bal)+' л');if(g.low)L.push('⚠️ мало пального')});
-    L.push('','📉 Використано за '+sh(yd)+': '+tgF_(S.gens.reduce((a,g)=>a+g.used,0))+' л');
-    L.push('⛽️ Заправлено за '+sh(yd)+': '+tgF_(S.gens.reduce((a,g)=>a+g.filled,0))+' л');
-    L.push('📊 Залишок разом: '+tgF_(S.tGens)+' л')}
+      if(x.d===yd){u+=s;f+=x.f||0}});
+    const low=bal<30;t+=bal; // мало = менше 30 л
+    L.push((low?'🔴 ':'🟢 ')+c.c+' · '+tgF_(bal)+' л');if(low)L.push('⚠️ мало пального')});
+  foot(u,f,t).forEach(x=>L.push(x));
+  const gs=gens_();
+  if(gs.length){let gu=0,gf=0,gt=0;L.push('','━━━━━━━━━━━━━━','⚡️ Генератори');
+    gs.forEach(g=>{let bal=g.st;
+      gen_(g).forEach(x=>{if(key_(x.d)<=yk)bal=x.b;if(x.d===yd){gu+=x.l||0;gf+=x.f||0}});
+      const low=bal<30;gt+=bal;
+      L.push((low?'🔴 ':'🟢 ')+g.name+' · '+tgF_(bal)+' л');if(low)L.push('⚠️ мало пального')});
+    foot(gu,gf,gt).forEach(x=>L.push(x))}
   return L.join('\n')}
-
-// HTML-звіт для бота (живі залишки на сьогодні)
-function tgFleetHtml_(onlyLow){
-  const today=Utilities.formatDate(new Date(),TZ,'dd.MM.yyyy');
-  const now=Utilities.formatDate(new Date(),TZ,'HH:mm');
-  const S=tgSnap_(today),esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const line=(mark,name,bal,tank,extra)=>{
-    let s=mark+'  <b>'+esc(name)+'</b>\n     <b>'+tgF_(bal)+' л</b>';
-    if(tank>0)s+=' · '+Math.round(Math.max(0,Math.min(100,bal/tank*100)))+'%';
-    if(extra)s+='\n     '+extra;
-    return s};
-  const cars=onlyLow?S.cars.filter(c=>c.low):S.cars;
-  const gens=onlyLow?S.gens.filter(g=>g.low):S.gens;
-  const L=[];
-  L.push('<b>🚛 АВТОПАРК</b> · '+today);
-  L.push('<code>────────────────</code>');
-  if(!onlyLow||cars.length){
-    L.push('<b>🚗 АВТОМОБІЛІ</b>'+(onlyLow?' · мало':''));
-    L.push('');
-    if(!cars.length)L.push('<i>немає записів</i>');
-    else cars.forEach(c=>{L.push(line(c.low?'🔴':'🟢',c.name,c.bal,c.tank,c.low?'⚠️ <b>мало пального</b>':''));L.push('')})}
-  if(gens.length||(!onlyLow&&S.gens.length)){
-    L.push('<code>────────────────</code>');
-    L.push('<b>⚡️ ГЕНЕРАТОРИ</b>'+(onlyLow?' · мало':''));
-    L.push('');
-    (onlyLow?gens:S.gens).forEach(g=>{L.push(line(g.low?'🔴':'🟢',g.name,g.bal,g.tank,g.low?'⚠️ <b>мало пального</b>':''));L.push('')})}
-  if(onlyLow&&!cars.length&&!gens.length){
-    L.push('');L.push('✅ Усі залишки в нормі')}
-  else if(!onlyLow){
-    L.push('<code>────────────────</code>');
-    L.push('<b>📊 Разом авто:</b> '+tgF_(S.tCars)+' л');
-    if(S.gens.length)L.push('<b>📊 Разом генератори:</b> '+tgF_(S.tGens)+' л');
-    L.push('<b>📦 Усього:</b> '+tgF_(S.tCars+S.tGens)+' л')}
-  L.push('');
-  L.push('<i>оновлено '+today+' о '+now+'</i>');
-  return L.join('\n')}
-
-function tgKb_(){
-  return{keyboard:[[{text:'🚛 Автопарк'}],[{text:'⛽️ Мало пального'},{text:'ℹ️ Довідка'}]],resize_keyboard:true,is_persistent:true}}
-function tgInline_(){
-  return{inline_keyboard:[[{text:'🔄 Оновити',callback_data:'fleet'},{text:'⛽️ Мало',callback_data:'low'}]]}}
 
 function tgSend_(text,chats){let ok=0,fail=0,err='';
   chats.forEach(id=>{try{tgApi_('sendMessage',{chat_id:id,text:text});ok++}catch(e){fail++;err=String(e.message||e)}});
   return{ok,fail,err}}
-function tgReply_(chatId,text,extra){
-  const p={chat_id:chatId,text:text,parse_mode:'HTML',disable_web_page_preview:true};
-  if(extra)Object.keys(extra).forEach(k=>{p[k]=extra[k]});
-  return tgApi_('sendMessage',p)}
-function tgEdit_(chatId,msgId,text){
-  try{tgApi_('editMessageText',{chat_id:chatId,message_id:msgId,text:text,parse_mode:'HTML',disable_web_page_preview:true,reply_markup:tgInline_()})}
-  catch(e){tgReply_(chatId,text,{reply_markup:tgInline_()})}}
-
-function tgAllowed_(chatId){return (tgCfg_().chats||[]).map(String).indexOf(String(chatId))>=0}
-function tgRemember_(chat){
-  if(!chat||chat.id==null)return;const c=tgCfg_(),id=String(chat.id);
-  if(c.known.some(k=>String(k.id)===id))return;
-  c.known.push({id,name:chat.title||[chat.first_name,chat.last_name].filter(Boolean).join(' ')||chat.username||id});
-  tgSave_(c)}
-
-function tgHelp_(){
-  return '<b>🚛 Автопарк — бот</b>\n\n'+
-    'Команди та кнопки:\n'+
-    '• <b>🚛 Автопарк</b> — залишки по всіх авто і генераторах\n'+
-    '• <b>⛽️ Мало пального</b> — лише з малим залишком\n'+
-    '• <b>ℹ️ Довідка</b> — цей текст\n\n'+
-    'Також: /avtopark · /malo · /help\n\n'+
-    '<i>Доступ мають лише чати зі списку отримувачів у додатку.</i>'}
-
-// розбір update від Telegram
-function tgUpdate_(u){
-  if(u.callback_query){
-    const q=u.callback_query,chat=q.message&&q.message.chat,data=String(q.data||'');
-    try{tgApi_('answerCallbackQuery',{callback_query_id:q.id})}catch(e){}
-    if(!chat)return;
-    tgRemember_(chat);
-    if(!tgAllowed_(chat.id)){tgReply_(chat.id,'⛔ Немає доступу до даних автопарку.',{reply_markup:tgKb_()});return}
-    tgEdit_(chat.id,q.message.message_id,tgFleetHtml_(data==='low'));
-    return}
-  const m=u.message;if(!m||!m.chat)return;
-  tgRemember_(m.chat);
-  const chatId=m.chat.id,text=String(m.text||'').trim();
-  const cmd=(text.split(/\s+/)[0]||'').split('@')[0].toLowerCase();
-  if(cmd==='/start'){
-    tgReply_(chatId,'<b>Вітаю!</b> Це бот обліку автопарку.\n\nОберіть дію на клавіатурі нижче або натисніть <b>🚛 Автопарк</b>.',{reply_markup:tgKb_()});
-    return}
-  if(cmd==='/help'||text==='ℹ️ Довідка'||text==='Довідка'){tgReply_(chatId,tgHelp_(),{reply_markup:tgKb_()});return}
-  if(cmd==='/avtopark'||cmd==='/fuel'||cmd==='/palne'||text==='🚛 Автопарк'||text==='Автопарк'){
-    if(!tgAllowed_(chatId)){tgReply_(chatId,'⛔ Немає доступу.\nАдміністратор має додати цей чат у отримувачі (Налаштування → Telegram).',{reply_markup:tgKb_()});return}
-    tgReply_(chatId,tgFleetHtml_(false),{reply_markup:tgInline_()});return}
-  if(cmd==='/malo'||text==='⛽️ Мало пального'||text==='Мало пального'){
-    if(!tgAllowed_(chatId)){tgReply_(chatId,'⛔ Немає доступу.',{reply_markup:tgKb_()});return}
-    tgReply_(chatId,tgFleetHtml_(true),{reply_markup:tgInline_()});return}
-}
-
-function tgSetHook_(){
-  const url=ScriptApp.getService().getUrl();if(!url)return'';
-  tgApi_('setWebhook',{url:url,allowed_updates:['message','callback_query'],drop_pending_updates:false});
-  tgApi_('setMyCommands',{commands:[
-    {command:'start',description:'Меню та клавіатура'},
-    {command:'avtopark',description:'Залишки пального'},
-    {command:'malo',description:'Лише малий залишок'},
-    {command:'help',description:'Довідка'}
-  ]});
-  return url}
 
 // викликається тригером щодня о вибраній годині
 function tgTick(){const c=tgCfg_();if(!c.on||!c.chats.length)return;
@@ -917,19 +797,14 @@ function tg_(u,b){
   if(u.role!=='admin')return{error:'forbidden'};
   let c=tgCfg_(),msg='';const a=b.a;
   if(a==='token'){const t=String(b.tok||'').trim();if(!/^\d+:[\w-]{20,}$/.test(t))throw new Error('Невірний формат токена');
-    TGP.setProperty('TG_TOKEN',t);try{c.bot=tgApi_('getMe').username||''}catch(e){TGP.deleteProperty('TG_TOKEN');throw e}tgSave_(c);
-    try{tgFind_(c);tgSave_(c)}catch(e){}
-    try{const url=tgSetHook_();if(url)msg='Webhook підключено'}catch(e){msg='Токен збережено, але webhook: '+(e.message||e)}}
+    TGP.setProperty('TG_TOKEN',t);try{c.bot=tgApi_('getMe').username||''}catch(e){TGP.deleteProperty('TG_TOKEN');throw e}tgSave_(c);try{tgFind_(c);tgSave_(c)}catch(e){}}
   else if(a==='find'){tgFind_(c);tgSave_(c);msg='Знайдено: '+c.known.length}
   else if(a==='save'){if(b.on&&!tgTok_())throw new Error('Спочатку вкажіть токен бота');
     const kn={};c.known.forEach(k=>kn[k.id]=1);
     c.on=!!b.on;c.hour=Math.max(0,Math.min(23,Math.floor(+b.hour)||0));c.chats=(b.chats||[]).map(String).filter(id=>kn[id]);
-    tgTrig_(c);tgSave_(c);
-    try{tgSetHook_()}catch(e){}
-    msg='Збережено'}
+    tgTrig_(c);tgSave_(c);msg='Збережено'}
   else if(a==='test'){if(!c.chats.length)throw new Error('Оберіть отримувачів і збережіть');
     const r=tgSend_(tgText_(),c.chats);msg='Надіслано: '+r.ok+(r.fail?', помилок: '+r.fail+' ('+r.err+')':'')}
-  else if(a==='hook'){const url=tgSetHook_();msg=url?'Webhook: '+url:'Немає URL веб-застосунку — опублікуйте скрипт'}
   c=tgCfg_();
   return{msg,tg:{has:!!tgTok_(),bot:c.bot,on:c.on,hour:c.hour,chats:c.chats,known:c.known}}}
 
