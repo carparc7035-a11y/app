@@ -1285,6 +1285,7 @@ function drawSet(){
     if(DEMO)h+=`<div class="gh">Демо</div><div class="ig"><button class="ir" data-sgo="demo"><span class="rt">Режим: ${window.DEMO_DRV?'водій':'адміністратор'}<small>Натисніть, щоб перемкнути</small></span></button></div>`;
     h+=`<div class="gh"></div><div class="ig"><button class="ir dng" id="slogout"><span class="rt">Вийти</span></button></div>`;
     if(adm())h+=`<div class="foot">Користувачів і їхні доступи можна змінювати в розділі «Користувачі» (або в аркуші «Користувачі» таблиці).</div>`;
+    h+=`<div class="foot">Версія додатка: 2026-12-19 · звіти v8</div>`;
   }else if(v==='fleet'){
     if(!adm()){SV={v:'root',i:0};return drawSet()}
       h+=`<div class="gh">Автомобілі</div><div class="ig">`+S.cars.map((c,k)=>`<button class="ir" data-sedit="${k}"><span class="sl">${logo(c,k)}</span><span class="rt">${esc(c)}<small>${pls[c]?esc(pls[c])+' · ':''}${fuelOf(c)?esc(fuelOf(c))+' · ':''}${tankOf(c)?'бак '+r2(tankOf(c))+' л · ':''}норма ${r2(norm(c).base)} л/100 км</small></span><span class="chev">›</span></button>`).join('')+
