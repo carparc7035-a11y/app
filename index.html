@@ -1543,7 +1543,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('#hbody [data-rg]').forEach(x=>x.checked=(q==='all'||q==='gens'));
 });
 function selOf(){return null}
-function fuelRep(p,inr){const SEL=selOf(),CARS=S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=(S.gens||[]).filter(g=>!SEL||SEL.gens.includes(g.name));
+function fuelRep(p,inr){const SEL=selOf(),CARS=S.cars.filter(n=>!SEL||SEL.cars.includes(n)),GENS=[];
   if(SEL&&!CARS.length&&!GENS.length){$('#hbody').innerHTML='<div class="sm" style="margin:12px 4px">У звіті нічого не вибрано. Натисніть «⚙️ Склад» і оберіть авто чи генератори.</div>';$('#hsum').innerHTML='Період: '+p.f+' — '+p.t;return}
   const R=CARS.map(n=>{const all=S.data[n]||[],rs=all.filter(x=>inr(x.d)),sm=f=>rs.reduce((a,x)=>a+(f(x)>0?f(x):0),0),pre=all.filter(x=>key(x.d)<key(p.f)&&x.l!=null).pop();
   let op=pre?pre.l:null;if(op==null){const f0=rs.find(x=>x.l!=null);if(f0)op=f0.l+(f0.s||0)-(f0.f||0)}const cl=[...rs].reverse().find(x=>x.l!=null),km=sm(x=>x.km),us=sm(x=>x.s);
@@ -1589,7 +1589,7 @@ function repSigRow(){const p=sigParts('rep');return '<div style="display:flex;al
 window.orgName=orgName;window.sigName=sigName;window.repSigRow=repSigRow;
 function repSig(){return '<div style="margin-top:26px">'+repSigRow()+'</div>'}
 function sigHtml(rows){return '<div style="margin-top:30px">'+rows.map(([lb,k])=>'<div style="display:flex;align-items:flex-end;gap:12px;margin-top:20px"><div style="flex:0 0 40%">'+lb+'</div><div style="flex:1;border-bottom:1px solid #000;height:20px"></div><div style="flex:0 0 26%;text-align:right;font-weight:700">'+esc(sigName(k))+'</div></div><div style="display:flex;gap:12px"><div style="flex:0 0 40%"></div><div style="flex:1;text-align:center;font-size:10px">(підпис)</div><div style="flex:0 0 26%"></div></div>').join('')+'</div>'}
-function repTitle(v){if(v==='rep')return 'Відомість обліку пального по автопарку та генераторах';if(v==='tor')return 'Відомість стану технічного обслуговування';if(v==='log')return 'Журнал змін';if(/^g\d*$/.test(v))return 'Відомість обліку роботи та витрати пального генератора';return 'Відомість обліку пробігу та витрати пального'}
+function repTitle(v){if(v==='rep')return 'Відомість обліку пального по автопарку';if(v==='tor')return 'Відомість стану технічного обслуговування';if(v==='log')return 'Журнал змін';if(/^g\d*$/.test(v))return 'Відомість обліку роботи та витрати пального генератора';return 'Відомість обліку пробігу та витрати пального'}
 function repSub(v){if(/^g\d*$/.test(v)){const g=S.gens&&v.length>1?S.gens[+v.slice(1)]:null;return g?[g.name,g.brand,g.engine?'двигун № '+g.engine:'',g.fuel,g.tank?'бак '+(+g.tank)+' л':'',g.gk?'норма '+(+g.gk)+' л/год':''].filter(Boolean).join(' · '):''}
   if(v==='rep'||v==='tor'||v==='log')return '';const n=S.cars[+v];if(!n)return '';return [n,(S.plates||{})[n],fuelOf(n)].filter(Boolean).join(' · ')}
 function repEl(){const o=$('#hs').selectedOptions[0],v=$('#hs').value,tt=o?o.textContent:'Звіт',org=orgName(),w=document.createElement('div'),sub=repSub(v);
